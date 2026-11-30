@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -10,9 +9,9 @@ public class SceneTestMovement : MonoBehaviour
     [SerializeField] private int playerID; // Player 1 = 1, Player 2 = 2
 
     [Header("Movement Settings")]
-    [SerializeField] private float moveSpeed = 10f;
-    [SerializeField] private float jumpForce = 14f;
-    [SerializeField] private int maxJumps = 1;
+    [SerializeField] private float moveSpeed = 5f;
+    [SerializeField] private float jumpForce = 7f;
+    [SerializeField] private int maxJumps = 2;
     public bool JumpPressed { get; set; } = false;
     private bool isFacingRight = true;
     public bool IsFacingRight => isFacingRight;
@@ -37,6 +36,22 @@ public class SceneTestMovement : MonoBehaviour
     [SerializeField] private float climbDurationUp = 0.15f;
     [SerializeField] private float climbDurationForward = 0.15f;
     [SerializeField] private Vector2 ledgeSnapOffset = new Vector2(0.5f, -0.2f);
+
+    [Header("Fixed Fall & Jump Speed")]
+    [SerializeField] private float jumpRiseSpeed = 9f;
+    [SerializeField] private float airJumpRiseSpeed = 9f;
+    [SerializeField] private float groundJumpDuration = 0.4f; // Full hold duration
+    [SerializeField] private float shortHopDuration = 0.05f;    // Tap / early release duration
+    [SerializeField] private float airJumpDuration = 0.35f;
+    [SerializeField] private float airShortHopDuration = 0.04f;
+    [SerializeField] private float normalFallSpeed = 7.5f;
+    [SerializeField] private float fallAcceleration = 70f;
+
+    private float jumpRiseTimer = 0f;
+    private bool isAirJump = false;
+
+    private bool releasedJumpEarly = false;
+
     private bool isClimbingLedge = false;
     private float ledgeCooldownTimer = 0f;
     private bool isLedgeGrabbed = false;
@@ -45,6 +60,14 @@ public class SceneTestMovement : MonoBehaviour
     private Transform currentLedge;
     private float storedVaultDirection = 6f;
 
+    [Header("Fast Fall Settings")]
+    [SerializeField] private float fastFallSpeed = 20f;
+    [SerializeField] private float doubleTapWindow = 0.25f;
+    [SerializeField] private float downThreshold = -0.5f;
+
+    private float lastDownTapTime = -1f;
+    private bool wasDownPressed = false;
+    private bool isFastFalling = false;
 
     private Rigidbody2D rb;
     [SerializeField] private InputActionAsset playerControlsAsset;
@@ -54,6 +77,7 @@ public class SceneTestMovement : MonoBehaviour
 
     private float horizontalInput;
     private bool isGrounded;
+    private bool isGroundedJump = false;
 
     private bool isHitStunned = false;
     private float hitstunTimer = 0.3f;
@@ -65,7 +89,7 @@ public class SceneTestMovement : MonoBehaviour
     private float pendingJumpDirection;
     [SerializeField, Min(0f)] private float jumpPreparationDuration = 0.25f;
     private float jumpPreparationTimer;
-    private bool waitingForAirborne;
+    private bool waitingForAirborne = false;
 
     public bool IsJumpDirectionLocked => isPreparingToJump || waitingForAirborne;
 
@@ -149,7 +173,7 @@ public class SceneTestMovement : MonoBehaviour
 
             if (hitstunTimer <= brakingThreshold)
             {
-                rb.linearVelocity = new Vector2(rb.linearVelocity.x * brakingMultiplier, rb.linearVelocity.y);
+                rb.linearVelocity += new Vector2(MathF.Sign(rb.linearVelocity.x) * -1 * brakingMultiplier * Time.deltaTime, 0);
             }
 
             if (hitstunTimer <= 0f)
@@ -162,6 +186,55 @@ public class SceneTestMovement : MonoBehaviour
         // Read movement input values from the New Input System
         GetPlayerInput();
 
+        if (jumpAction != null && jumpAction.WasReleasedThisFrame())
+        {
+            if (isGroundedJump && jumpRiseTimer > shortHopDuration)
+            {
+                jumpRiseTimer = shortHopDuration;
+            }
+            isGroundedJump = false;
+        }
+
+        if (isGrounded)
+        {
+            isFastFalling = false;
+        }
+
+        float verticalInput = moveAction != null ? moveAction.ReadValue<Vector2>().y : 0f;
+        bool isDownPressed = verticalInput < downThreshold;
+
+        if (isDownPressed && !wasDownPressed)
+        {
+            if (!isGrounded && rb.linearVelocity.y <= 0f)
+            {
+                if (Time.time - lastDownTapTime <= doubleTapWindow)
+                {
+                    isFastFalling = true;
+                    lastDownTapTime = -1f;
+                }
+                else
+                {
+                    lastDownTapTime = Time.time;
+                }
+            }
+            else
+            {
+                lastDownTapTime = Time.time;
+            }
+        }
+
+        if (!isDownPressed && isFastFalling)
+        {
+            isFastFalling = false;
+
+            if (rb.linearVelocity.y < -8f)
+            {
+                rb.linearVelocity = new Vector2(rb.linearVelocity.x, -8f);
+            }
+        }
+
+        wasDownPressed = isDownPressed;
+
         if (ledgeCooldownTimer > 0f)
         {
             ledgeCooldownTimer -= Time.deltaTime;
@@ -169,8 +242,7 @@ public class SceneTestMovement : MonoBehaviour
 
         if (isLedgeGrabbed || isClimbingLedge)
         {
-            if (isLedgeGrabbed)
-            {
+            if (isLedgeGrabbed)            {
                 rb.linearVelocity = Vector2.zero;
 
                 Vector2 currentMoveInput = moveAction != null ? moveAction.ReadValue<Vector2>() : Vector2.zero;
@@ -229,7 +301,24 @@ public class SceneTestMovement : MonoBehaviour
             }
         }
 
-        if (waitingForAirborne && rb.linearVelocity.y > 0f)
+        if (jumpAction != null && jumpAction.WasReleasedThisFrame())
+        {
+            releasedJumpEarly = true;
+
+            if (isGroundedJump && jumpRiseTimer > shortHopDuration)
+            {
+                jumpRiseTimer = shortHopDuration;
+            }
+            else if (isAirJump && jumpRiseTimer > airShortHopDuration)
+            {
+                jumpRiseTimer = airShortHopDuration;
+            }
+
+            isGroundedJump = false;
+            isAirJump = false;
+        }
+
+            if (waitingForAirborne && rb.linearVelocity.y > 0f)
             waitingForAirborne = false;
 
         if (isPreparingToJump)
@@ -250,7 +339,9 @@ public class SceneTestMovement : MonoBehaviour
 
     private void GrabLedge(Transform ledgeTransform)
     {
-        if(isLedgeGrabbed) return;
+        isFastFalling = false;
+
+        if (isLedgeGrabbed) return;
 
         isLedgeGrabbed = true;
         currentLedge = ledgeTransform;
@@ -315,7 +406,7 @@ public class SceneTestMovement : MonoBehaviour
         float forwardDir = isFacingRight ? 5f : -5f;
         while (timer < climbDurationForward)
         {
-            timer += Time.deltaTime;    
+            timer += Time.deltaTime;
             // Push forward onto the platform with a slight upward drift
             rb.linearVelocity = new Vector2(storedVaultDirection, 0f);
             yield return null;
@@ -349,11 +440,16 @@ public class SceneTestMovement : MonoBehaviour
 
     private void Jump()
     {
+        isFastFalling = false;
+        releasedJumpEarly = false;
+
         pendingJumpDirection = Mathf.Abs(horizontalInput) > jumpDirectionDeadzone
             ? Mathf.Sign(horizontalInput)
             : 0f;
 
         bool isGroundJump = isGrounded;
+        isGroundedJump = isGroundJump;
+        isAirJump = !isGroundJump;
 
         waitingForAirborne = isGroundJump;
         isPreparingToJump = true;
@@ -374,7 +470,20 @@ public class SceneTestMovement : MonoBehaviour
         if (!isPreparingToJump)
             return;
 
-        rb.linearVelocity = new Vector2(pendingJumpDirection * moveSpeed, jumpForce);
+        float horizontalVel = pendingJumpDirection * moveSpeed;
+
+        if (isGroundedJump)
+        {
+            jumpRiseTimer = releasedJumpEarly ? shortHopDuration : groundJumpDuration;
+            rb.linearVelocity = new Vector2(horizontalVel, jumpRiseSpeed);
+        }
+        else
+        {
+            jumpRiseTimer = releasedJumpEarly ? airShortHopDuration : airJumpDuration;
+            rb.linearVelocity = new Vector2(horizontalVel, airJumpRiseSpeed);
+        }
+
+        releasedJumpEarly = false;
         isPreparingToJump = false;
     }
 
@@ -399,23 +508,54 @@ public class SceneTestMovement : MonoBehaviour
             return;
         }
 
-        float horizontalVelocity = Mathf.Abs(horizontalInput) > jumpDirectionDeadzone
+        float targetSpeed = Mathf.Abs(horizontalInput) > jumpDirectionDeadzone
             ? horizontalInput * moveSpeed
             : 0f;
 
-        float targetSpeed = horizontalInput * moveSpeed;
+        float targetYVelocity = isFastFalling ? -fastFallSpeed : rb.linearVelocity.y;
+
+        rb.linearVelocity = new Vector2(targetSpeed, targetYVelocity);
+
+        if (jumpRiseTimer > 0f)
+        {
+            jumpRiseTimer -= Time.fixedDeltaTime;
+            targetYVelocity = isGroundedJump ? jumpRiseSpeed : airJumpRiseSpeed;
+        }
+        else if (!isGrounded)
+        {
+            float desiredFallSpeed = isFastFalling ? -fastFallSpeed : -normalFallSpeed;
+
+            // If still moving upward (e.g. from upward knockback), let gravity/deceleration pull down smoothly,
+            // or ramp downward speed up toward desiredFallSpeed without snapping instantly.
+            if (rb.linearVelocity.y > 0f)
+            {
+                targetYVelocity = Mathf.MoveTowards(rb.linearVelocity.y, desiredFallSpeed, fallAcceleration * Time.fixedDeltaTime);
+            }
+            else
+            {
+                targetYVelocity = Mathf.MoveTowards(rb.linearVelocity.y, desiredFallSpeed, fallAcceleration * Time.fixedDeltaTime);
+            }
+        }
+        else
+        {
+            targetYVelocity = Mathf.Min(rb.linearVelocity.y, 0f);
+        }
+
+        rb.linearVelocity = new Vector2(targetSpeed, targetYVelocity);
 
         if (Mathf.Abs(rb.linearVelocity.x) > moveSpeed)
         {
-            rb.linearDamping = 8.0f;
+            rb.linearVelocity = new Vector2(moveSpeed, 0) * Mathf.Sign(rb.linearVelocity.x);
             return;
+        }
+        if (horizontalInput == 0f)
+        {
+            rb.linearDamping = 0.05f;
         }
         else
         {
             rb.linearDamping = 0.05f;
         }
-
-        rb.linearVelocity = new Vector2(targetSpeed, rb.linearVelocity.y);
     }
     public void ApplyHitstun(float duration)
     {

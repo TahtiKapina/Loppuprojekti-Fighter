@@ -6,6 +6,7 @@ public class DevTool : MonoBehaviour
     private void Update()
     {
         RestartGame();
+        DamageallPlayers();
     }
 
     public void RestartGame()
@@ -14,6 +15,18 @@ public class DevTool : MonoBehaviour
         {
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
-        
+    }
+
+    public void DamageallPlayers()
+    {
+        if (Input.GetKeyDown(KeyCode.Y))
+        {
+            PlayerDamage[] allPlayers = FindObjectsByType<PlayerDamage>(FindObjectsSortMode.None);
+
+            foreach (PlayerDamage player in allPlayers)
+            {
+                player.currentPercentage = 300f;
+            }
+        }
     }
 }

@@ -82,7 +82,7 @@ public class PlayerDamage : MonoBehaviour
 
         if (movementScript != null && movementScript.IsGrounded == false) // or check hitstun flags if exposed
         {
-            // Add checks here if you want to block attacks during ledge grab or hitstun
+            // Add checks here to block attacks during ledge grab or hitstun
         }
 
         if (attackAction != null && attackAction.triggered && Time.time >= lastAttackTime + attackDelay)
@@ -152,12 +152,11 @@ public class PlayerDamage : MonoBehaviour
             if (enemyDamage != null)
             {
                 // Calculate knockback based on attakers position
+                Vector2 attackOrigin = attackPoint != null ? (Vector2)attackPoint.position : (Vector2)transform.position;
                 Vector2 attackDirection = (hit.transform.position - transform.position).normalized;
 
                 // upward bias
-                attackDirection.y += 0.1f;
-
-
+                attackDirection.y += 0.2f;
 
                 // Deal damage and trigger knockback
                 enemyDamage.TakeDamage(attackDamage, attackDirection);
