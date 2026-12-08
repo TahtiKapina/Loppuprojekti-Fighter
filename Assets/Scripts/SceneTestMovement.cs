@@ -10,11 +10,21 @@ public class SceneTestMovement : MonoBehaviour
 
     [Header("Movement Settings")]
     [SerializeField] private float moveSpeed = 5f;
+    [SerializeField] private float baseMoveSpeed;
     [SerializeField] private float jumpForce = 7f;
     [SerializeField] private int maxJumps = 2;
+
+    public float MoveSpeed
+    {
+        get => moveSpeed;
+        set => moveSpeed = Mathf.Max(0f, value);
+    }
+
     public bool JumpPressed { get; set; } = false;
     private bool isFacingRight = true;
     public bool IsFacingRight => isFacingRight;
+
+    public float SpeedMultiplier { get; set; } = 1f;
 
     [Header("Ground Check")]
     [SerializeField] private Transform groundCheck;
@@ -46,6 +56,17 @@ public class SceneTestMovement : MonoBehaviour
     [SerializeField] private float airShortHopDuration = 0.04f;
     [SerializeField] private float normalFallSpeed = 7.5f;
     [SerializeField] private float fallAcceleration = 70f;
+
+    [Header("Grounded Dash Settings")]
+    [SerializeField] private float dashSpeed = 16f;
+    [SerializeField] private float dashDoubleTapWindow = 0.22f;
+    [SerializeField] private float dashDirectionThreshold = 0.6f;
+
+    private bool isDashing = false;
+    private int dashDirection = 0; // -1 = left, 1 = right, 0 = none
+    private float lastTapTime = -1f;
+    private int lastTapDirection = 0;
+    private bool wasDirectionPressed = false;
 
     private float jumpRiseTimer = 0f;
     private bool isAirJump = false;
@@ -99,6 +120,8 @@ public class SceneTestMovement : MonoBehaviour
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
+
+        baseMoveSpeed = moveSpeed;
 
         if (playerControlsAsset != null)
         {
@@ -242,7 +265,8 @@ public class SceneTestMovement : MonoBehaviour
 
         if (isLedgeGrabbed || isClimbingLedge)
         {
-            if (isLedgeGrabbed)            {
+            if (isLedgeGrabbed)
+            {
                 rb.linearVelocity = Vector2.zero;
 
                 Vector2 currentMoveInput = moveAction != null ? moveAction.ReadValue<Vector2>() : Vector2.zero;
@@ -252,7 +276,7 @@ public class SceneTestMovement : MonoBehaviour
                 {
                     StartCoroutine(PerformLedgeClimb());
                 }
-                else if (vertical < -0.5f || Input.GetKeyDown(KeyCode.S))
+                else if (vertical < -0.5f)
                 {
                     ReleaseLedge();
                 }
@@ -276,6 +300,8 @@ public class SceneTestMovement : MonoBehaviour
                     grabdir = new Vector2(Toclosest.x, 0).normalized; // Store the horizontal direction to the ledge for later use
                 }
             }
+
+            maxJumps = isGrounded ? 2 : maxJumps;
         }
 
 
@@ -286,6 +312,39 @@ public class SceneTestMovement : MonoBehaviour
             isGrounded = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, groundLayer);
             maxJumps = isGrounded ? 2 : maxJumps; // Reset jumps when grounded
         }
+
+        // Ground-only double-tap dash
+        int currentTapDirection = 0;
+        if (horizontalInput > dashDirectionThreshold)
+            currentTapDirection = 1;
+        else if (horizontalInput < -dashDirectionThreshold)
+            currentTapDirection = -1;
+        bool isDirectionPressed = currentTapDirection != 0;
+
+        if (isDirectionPressed && !wasDirectionPressed)
+        {
+            if (isGrounded && currentTapDirection == lastTapDirection && Time.time - lastTapTime <= dashDoubleTapWindow)
+            {
+                isDashing = true;
+                dashDirection = currentTapDirection;
+                lastTapTime = -1f;
+                lastTapDirection = 0;
+            }
+            else
+            {
+                lastTapTime = Time.time;
+                lastTapDirection = currentTapDirection;
+            }
+        }
+
+        // Stop immediately when letting go of the dashed direction
+        if (isDashing && currentTapDirection != dashDirection)
+        {
+            isDashing = false;
+            dashDirection = 0;
+        }
+
+        wasDirectionPressed = isDirectionPressed;
 
         // Jump Input
         if (jumpAction != null && jumpAction.WasPressedThisFrame())
@@ -337,9 +396,16 @@ public class SceneTestMovement : MonoBehaviour
         wasLedgeGrabbed = isLedgeGrabbed;
     }
 
+    public void ResetMoveSpeed()
+    {
+        moveSpeed = baseMoveSpeed;
+    }
+
     private void GrabLedge(Transform ledgeTransform)
     {
         isFastFalling = false;
+        isDashing = false;
+        dashDirection = 0;
 
         if (isLedgeGrabbed) return;
 
@@ -443,9 +509,16 @@ public class SceneTestMovement : MonoBehaviour
         isFastFalling = false;
         releasedJumpEarly = false;
 
-        pendingJumpDirection = Mathf.Abs(horizontalInput) > jumpDirectionDeadzone
-            ? Mathf.Sign(horizontalInput)
-            : 0f;
+        if (isDashing && dashDirection != 0)
+        {
+            pendingJumpDirection = dashDirection;
+        }
+        else
+        {
+            pendingJumpDirection = Mathf.Abs(horizontalInput) > jumpDirectionDeadzone
+                ? Mathf.Sign(horizontalInput)
+                : 0f;
+        }
 
         bool isGroundJump = isGrounded;
         isGroundedJump = isGroundJump;
@@ -470,7 +543,8 @@ public class SceneTestMovement : MonoBehaviour
         if (!isPreparingToJump)
             return;
 
-        float horizontalVel = pendingJumpDirection * moveSpeed;
+        float activeHorizontalSpeed = isDashing ? dashSpeed : moveSpeed;
+        float horizontalVel = pendingJumpDirection * activeHorizontalSpeed;
 
         if (isGroundedJump)
         {
@@ -500,21 +574,21 @@ public class SceneTestMovement : MonoBehaviour
 
         if (waitingForAirborne)
         {
+            float takeoffSpeed = isDashing ? dashSpeed : moveSpeed;
             float takeoffVelocity = Mathf.Abs(horizontalInput) > jumpDirectionDeadzone
-                ? pendingJumpDirection * moveSpeed
+                ? pendingJumpDirection * takeoffSpeed
                 : 0f;
 
             rb.linearVelocity = new Vector2(takeoffVelocity, rb.linearVelocity.y);
             return;
         }
 
+        float activeSpeed = isDashing ? dashSpeed : moveSpeed;
         float targetSpeed = Mathf.Abs(horizontalInput) > jumpDirectionDeadzone
-            ? horizontalInput * moveSpeed
+            ? horizontalInput * activeSpeed
             : 0f;
 
-        float targetYVelocity = isFastFalling ? -fastFallSpeed : rb.linearVelocity.y;
-
-        rb.linearVelocity = new Vector2(targetSpeed, targetYVelocity);
+        float targetYVelocity;
 
         if (jumpRiseTimer > 0f)
         {
@@ -527,14 +601,7 @@ public class SceneTestMovement : MonoBehaviour
 
             // If still moving upward (e.g. from upward knockback), let gravity/deceleration pull down smoothly,
             // or ramp downward speed up toward desiredFallSpeed without snapping instantly.
-            if (rb.linearVelocity.y > 0f)
-            {
-                targetYVelocity = Mathf.MoveTowards(rb.linearVelocity.y, desiredFallSpeed, fallAcceleration * Time.fixedDeltaTime);
-            }
-            else
-            {
-                targetYVelocity = Mathf.MoveTowards(rb.linearVelocity.y, desiredFallSpeed, fallAcceleration * Time.fixedDeltaTime);
-            }
+            targetYVelocity = Mathf.MoveTowards(rb.linearVelocity.y, desiredFallSpeed, fallAcceleration * Time.fixedDeltaTime);
         }
         else
         {
@@ -542,23 +609,13 @@ public class SceneTestMovement : MonoBehaviour
         }
 
         rb.linearVelocity = new Vector2(targetSpeed, targetYVelocity);
-
-        if (Mathf.Abs(rb.linearVelocity.x) > moveSpeed)
-        {
-            rb.linearVelocity = new Vector2(moveSpeed, 0) * Mathf.Sign(rb.linearVelocity.x);
-            return;
-        }
-        if (horizontalInput == 0f)
-        {
-            rb.linearDamping = 0.05f;
-        }
-        else
-        {
-            rb.linearDamping = 0.05f;
-        }
+        rb.linearDamping = 0.05f;
     }
     public void ApplyHitstun(float duration)
     {
+        isDashing = false;
+        dashDirection = 0;
+
         if (isLedgeGrabbed)
         {
             ReleaseLedge();

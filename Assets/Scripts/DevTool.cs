@@ -11,7 +11,7 @@ public class DevTool : MonoBehaviour
 
     public void RestartGame()
     {
-        if (Input.GetKeyDown(KeyCode.R))
+        if (Input.GetKeyDown(KeyCode.Alpha6))
         {
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
