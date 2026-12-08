@@ -69,6 +69,14 @@ public class SceneTestMovement : MonoBehaviour
     private bool wasDownPressed = false;
     private bool isFastFalling = false;
 
+    private bool isCrouching = false;
+    public bool IsCrouching => isCrouching;
+
+    // ---- Dash attack (driven by PlayerAttackAnimation) ----
+    private bool isDashing = false;
+    private float dashVelocityX = 0f;
+    public bool IsDashing => isDashing;
+
     private Rigidbody2D rb;
     [SerializeField] private InputActionAsset playerControlsAsset;
     private PlayerInput playerInput;
@@ -167,6 +175,7 @@ public class SceneTestMovement : MonoBehaviour
     {
         if (isHitStunned)
         {
+            isCrouching = false;
             hitstunTimer -= Time.deltaTime;
 
             float brakingThreshold = totalHitstunDuration * brakingStartPercent;
@@ -180,6 +189,13 @@ public class SceneTestMovement : MonoBehaviour
             {
                 isHitStunned = false;
             }
+            return;
+        }
+
+        // Dash attack: no input, jumping, crouching or turning until the dash ends.
+        if (isDashing)
+        {
+            UpdateGroundState();
             return;
         }
 
@@ -242,7 +258,8 @@ public class SceneTestMovement : MonoBehaviour
 
         if (isLedgeGrabbed || isClimbingLedge)
         {
-            if (isLedgeGrabbed)            {
+            if (isLedgeGrabbed)
+            {
                 rb.linearVelocity = Vector2.zero;
 
                 Vector2 currentMoveInput = moveAction != null ? moveAction.ReadValue<Vector2>() : Vector2.zero;
@@ -281,11 +298,13 @@ public class SceneTestMovement : MonoBehaviour
 
 
         // Ground Check
-        if (groundCheck != null)
-        {
-            isGrounded = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, groundLayer);
-            maxJumps = isGrounded ? 2 : maxJumps; // Reset jumps when grounded
-        }
+        UpdateGroundState();
+
+        // Crouch: holding down while grounded and not mid-jump
+        isCrouching = isGrounded
+                      && isDownPressed
+                      && !isPreparingToJump
+                      && !waitingForAirborne;
 
         // Jump Input
         if (jumpAction != null && jumpAction.WasPressedThisFrame())
@@ -318,7 +337,7 @@ public class SceneTestMovement : MonoBehaviour
             isAirJump = false;
         }
 
-            if (waitingForAirborne && rb.linearVelocity.y > 0f)
+        if (waitingForAirborne && rb.linearVelocity.y > 0f)
             waitingForAirborne = false;
 
         if (isPreparingToJump)
@@ -337,9 +356,78 @@ public class SceneTestMovement : MonoBehaviour
         wasLedgeGrabbed = isLedgeGrabbed;
     }
 
+    private void UpdateGroundState()
+    {
+        if (groundCheck != null)
+        {
+            isGrounded = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, groundLayer);
+            maxJumps = isGrounded ? 2 : maxJumps; // Reset jumps when grounded
+        }
+    }
+
+    /// <summary>Locks the player into a dash attack. direction: -1 = left, 1 = right.</summary>
+    public bool BeginDash(int direction)
+    {
+        if (isHitStunned || isLedgeGrabbed || isClimbingLedge)
+            return false;
+
+        isDashing = true;
+        dashVelocityX = 0f;
+        isFacingRight = direction > 0;
+
+        // Cancel anything that would fight the dash.
+        horizontalInput = 0f;
+        isCrouching = false;
+        isFastFalling = false;
+        isPreparingToJump = false;
+        waitingForAirborne = false;
+        isGroundedJump = false;
+        isAirJump = false;
+        jumpRiseTimer = 0f;
+        return true;
+    }
+
+    /// <summary>
+    /// Locks the player in place (no moving, jumping, crouching or turning) without changing
+    /// which way they face. Used by attacks like up tilt. Release with EndDash().
+    /// </summary>
+    public bool BeginAttackLock()
+    {
+        if (isHitStunned || isLedgeGrabbed || isClimbingLedge)
+            return false;
+
+        isDashing = true;
+        dashVelocityX = 0f;
+
+        // isCrouching is left as it was, so a crouching attack (down tilt) stays crouched
+        // and the Animator doesn't drop out of Crouch while it plays.
+        horizontalInput = 0f;
+        isFastFalling = false;
+        isPreparingToJump = false;
+        waitingForAirborne = false;
+        isGroundedJump = false;
+        isAirJump = false;
+        jumpRiseTimer = 0f;
+        return true;
+    }
+
+    /// <summary>Sets the horizontal glide speed while dashing (units/sec, signed).</summary>
+    public void SetDashVelocity(float velocityX)
+    {
+        dashVelocityX = velocityX;
+    }
+
+    /// <summary>Gives control back to the player.</summary>
+    public void EndDash()
+    {
+        isDashing = false;
+        dashVelocityX = 0f;
+    }
+
     private void GrabLedge(Transform ledgeTransform)
     {
         isFastFalling = false;
+        isCrouching = false;
 
         if (isLedgeGrabbed) return;
 
@@ -492,6 +580,16 @@ public class SceneTestMovement : MonoBehaviour
         if (isHitStunned || isClimbingLedge || isLedgeGrabbed)
             return;
 
+        if (isDashing)
+        {
+            float dashY = isGrounded
+                ? Mathf.Min(rb.linearVelocity.y, 0f)
+                : Mathf.MoveTowards(rb.linearVelocity.y, -normalFallSpeed, fallAcceleration * Time.fixedDeltaTime);
+
+            rb.linearVelocity = new Vector2(dashVelocityX, dashY);
+            return;
+        }
+
         if (isPreparingToJump)
         {
             rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
@@ -508,7 +606,7 @@ public class SceneTestMovement : MonoBehaviour
             return;
         }
 
-        float targetSpeed = Mathf.Abs(horizontalInput) > jumpDirectionDeadzone
+        float targetSpeed = (Mathf.Abs(horizontalInput) > jumpDirectionDeadzone && !isCrouching)
             ? horizontalInput * moveSpeed
             : 0f;
 
@@ -559,6 +657,8 @@ public class SceneTestMovement : MonoBehaviour
     }
     public void ApplyHitstun(float duration)
     {
+        EndDash(); // getting hit cancels a dash attack
+
         if (isLedgeGrabbed)
         {
             ReleaseLedge();

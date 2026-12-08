@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -35,6 +36,20 @@ public class PlayerAttackAnimation : MonoBehaviour
     [Tooltip("If attack is pressed with no direction, wait this long for a direction to arrive (covers 'almost at the same time').")]
     [SerializeField, Min(0f)] private float lateDirectionWindow = 0.08f;
 
+    [Header("Dash Attack")]
+    [Tooltip("Top glide speed of the dash attack (units/sec). Player move speed is the baseline to compare with.")]
+    [SerializeField, Min(0f)] private float dashSpeed = 9f;
+    [Tooltip("Glide speed multiplier over the animation. X = animation progress (0 to 1), Y = fraction of Dash Speed. Default: fast start, slides to a stop.")]
+    [SerializeField] private AnimationCurve dashSpeedCurve = AnimationCurve.Linear(0f, 1f, 1f, 0f);
+    [Tooltip("Time the player stays locked and helpless AFTER the dash animation ends (end lag). Getting hit cancels it.")]
+    [SerializeField, Min(0f)] private float dashEndLag = 1f;
+    [Tooltip("Safety net: the player is always released after this many seconds, even if the animation never finishes or its state name is wrong.")]
+    [SerializeField, Min(0.1f)] private float maxDashTime = 1.5f;
+
+    [Header("Movement Lock")]
+    [Tooltip("Any Animator state with this Tag locks the player in place while it plays (e.g. up tilt). Works no matter what started the state.")]
+    [SerializeField] private string lockTag = "LockMovement";
+
     [Header("Stick Thresholds")]
     [SerializeField] private float verticalThreshold = 0.5f;
     [SerializeField] private float horizontalThreshold = 0.3f;
@@ -63,6 +78,10 @@ public class PlayerAttackAnimation : MonoBehaviour
 
     // Attack waiting for a late direction
     private bool attackPending;
+
+    // Tag-based movement lock
+    private bool tagLocked;
+    private bool tagLockCancelled;
     private float pendingTimer;
     private bool pendingGrounded;
     private bool pendingFacingRight;
@@ -103,6 +122,8 @@ public class PlayerAttackAnimation : MonoBehaviour
         if (animator == null || movement == null || body == null ||
             moveAction == null || attackAction == null)
             return;
+
+        UpdateTagLock();
 
         Vector2 move = moveAction.ReadValue<Vector2>();
         TrackHorizontalDirection(move.x);
@@ -185,12 +206,186 @@ public class PlayerAttackAnimation : MonoBehaviour
         return forward ? AttackType.FAirL : AttackType.BAirL;
     }
 
+    /// <summary>
+    /// Locks the player while the Animator is in a state tagged with lockTag.
+    /// Stays locked through the blend out of that state, and is released once the next
+    /// state has fully taken over, or if the player is hit.
+    /// </summary>
+    private void UpdateTagLock()
+    {
+        if (string.IsNullOrEmpty(lockTag))
+            return;
+
+        AnimatorStateInfo current = animator.GetCurrentAnimatorStateInfo(0);
+        bool inTransition = animator.IsInTransition(0);
+        bool nextTagged = inTransition && animator.GetNextAnimatorStateInfo(0).IsTag(lockTag);
+        bool shouldLock = nextTagged || current.IsTag(lockTag);
+
+        if (!shouldLock)
+        {
+            if (tagLocked)
+            {
+                movement.EndDash();
+                if (debugLogs) Debug.Log("[TagLock] Unlocked. Player has control again.", this);
+            }
+
+            tagLocked = false;
+            tagLockCancelled = false;
+            return;
+        }
+
+        if (tagLockCancelled)
+            return; // got hit during this state, so stay free until it ends
+
+        if (!tagLocked)
+        {
+            if (movement.IsDashing)
+                return; // a script-driven attack (dash) already has control
+
+            if (movement.BeginAttackLock())
+            {
+                tagLocked = true;
+                if (debugLogs) Debug.Log("[TagLock] Locked by Animator state tag.", this);
+            }
+            return;
+        }
+
+        if (!movement.IsDashing)
+        {
+            // ApplyHitstun ended the lock.
+            tagLocked = false;
+            tagLockCancelled = true;
+        }
+    }
+
     private void StartAttack(AttackType type)
     {
         CurrentAttack = type;
         if (debugLogs) Debug.Log($"[Attack] Playing state '{statePrefix}{type}'", this);
-        animator.CrossFadeInFixedTime(statePrefix + type, crossFadeTime, 0);
+
+        string stateName = statePrefix + type;
+
+        if (!animator.HasState(0, Animator.StringToHash(stateName)))
+        {
+            Debug.LogWarning($"[Attack] The Animator may have no state named '{stateName}'. " +
+                             "Click the state in the Animator and make its name match this EXACTLY " +
+                             "(watch for capital I vs lowercase l, and spaces).", this);
+        }
+
+        animator.CrossFadeInFixedTime(stateName, crossFadeTime, 0);
         AttackStarted?.Invoke(type);
+
+        // Attacks that lock the player in place until their animation ends.
+        // To lock another attack later, add a line here (direction 0 + speed 0 = stand still).
+        if (type == AttackType.LDash)
+            StartCoroutine(LockedAttackRoutine(type, -1, dashSpeed, dashEndLag));
+        else if (type == AttackType.RDash)
+            StartCoroutine(LockedAttackRoutine(type, 1, dashSpeed, dashEndLag));
+    }
+
+    /// <summary>
+    /// Locks the player's controls until the attack animation has finished playing.
+    /// direction: -1 / 1 glides that way at 'speed' (shaped by the dash curve), 0 = stand still.
+    /// endLag: extra seconds of lock after the animation ends.
+    /// </summary>
+    private IEnumerator LockedAttackRoutine(AttackType type, int dir, float speed, float endLag)
+    {
+        string stateName = statePrefix + type;
+
+        bool locked = dir != 0 ? movement.BeginDash(dir) : movement.BeginAttackLock();
+
+        if (!locked)
+        {
+            if (debugLogs) Debug.Log("[AttackLock] Refused (hitstun or ledge).", this);
+            yield break;
+        }
+
+        if (debugLogs) Debug.Log($"[AttackLock] Started {stateName}. End lag = {endLag:F2}s.", this);
+
+        float elapsed = 0f;
+        bool enteredState = false;
+
+        while (movement.IsDashing) // becomes false if the player gets hit (ApplyHitstun)
+        {
+            elapsed += Time.deltaTime;
+
+            AnimatorStateInfo current = animator.GetCurrentAnimatorStateInfo(0);
+            bool inCurrent = current.IsName(stateName);
+            bool inNext = animator.IsInTransition(0) && animator.GetNextAnimatorStateInfo(0).IsName(stateName);
+
+            if (inCurrent || inNext)
+                enteredState = true;
+
+            float progress = 0f;
+
+            if (inCurrent)
+            {
+                progress = Mathf.Clamp01(current.normalizedTime);
+
+                // Animation finished.
+                if (current.normalizedTime >= 1f)
+                    break;
+            }
+            else if (enteredState && !inNext)
+            {
+                // Animator left the dash state early (exit transition etc.).
+                break;
+            }
+
+            if (elapsed >= maxDashTime)
+            {
+                if (debugLogs && !enteredState)
+                {
+                    // Report what the Animator is actually playing, to find out what got in the way.
+                    var clips = animator.GetCurrentAnimatorClipInfo(0);
+                    string playing = clips.Length > 0 ? clips[0].clip.name : "(no clip)";
+
+                    Debug.LogWarning($"[Attack] Never reached state '{stateName}' after {maxDashTime:F1}s. " +
+                                     $"The Animator is currently playing clip '{playing}' " +
+                                     $"(in transition: {animator.IsInTransition(0)}). " +
+                                     "Check the state name, and that nothing else is interrupting it.", this);
+                }
+                break;
+            }
+
+            float curve = dashSpeedCurve != null && dashSpeedCurve.length > 0
+                ? dashSpeedCurve.Evaluate(progress)
+                : 1f;
+
+            movement.SetDashVelocity(dir * speed * curve);
+            yield return null;
+        }
+
+        // End lag: glide is over, but the player stays locked so they can be punished.
+        // Skipped if the player was hit (IsDashing already false).
+        if (movement.IsDashing)
+        {
+            if (debugLogs) Debug.Log($"[AttackLock] Animation finished after {elapsed:F2}s. Starting end lag ({endLag:F2}s).", this);
+            movement.SetDashVelocity(0f);
+
+            float lagTimer = 0f;
+            while (movement.IsDashing && lagTimer < endLag)
+            {
+                lagTimer += Time.deltaTime;
+                yield return null;
+            }
+        }
+
+        if (debugLogs) Debug.Log(movement.IsDashing
+            ? "[AttackLock] Finished. Player has control again."
+            : "[AttackLock] Cancelled early (player was hit), so no end lag.", this);
+
+        movement.EndDash();
+    }
+
+    private void OnDisable()
+    {
+        attackPending = false;
+        tagLocked = false;
+        tagLockCancelled = false;
+
+        if (movement != null)
+            movement.EndDash();
     }
 
     private bool IsGrounded()
@@ -201,9 +396,12 @@ public class PlayerAttackAnimation : MonoBehaviour
 
     private bool IsAlreadyAttacking()
     {
-        if (string.IsNullOrEmpty(attackTag))
-            return false;
+        if (movement.IsDashing)
+            return true;
 
-        return animator.GetCurrentAnimatorStateInfo(0).IsTag(attackTag);
+        AnimatorStateInfo info = animator.GetCurrentAnimatorStateInfo(0);
+
+        return (!string.IsNullOrEmpty(attackTag) && info.IsTag(attackTag))
+            || (!string.IsNullOrEmpty(lockTag) && info.IsTag(lockTag));
     }
 }

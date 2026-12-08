@@ -9,14 +9,18 @@ public class MoveAnimation : MonoBehaviour
 
     [Header("Animation")]
     [SerializeField] private Animator animator;
-    [SerializeField] private string movingLeftBool = "MovingLeft";
-    [SerializeField] private string movingRightBool = "MovingRight";
+    [SerializeField] private string facingLeftBool = "FacingLeft";
+    [SerializeField] private string facingRightBool = "FacingRight";
+    [SerializeField] private string movingBool = "Moving";
     [SerializeField] private string jumpingBool = "Jumping";
     [SerializeField] private string fallingBool = "Falling";
     [SerializeField] private string landingTrigger = "Landing";
     [SerializeField] private string moveBlendParameter = "MoveGround";
     [SerializeField] private string crouchingBool = "Crouching";
+    [SerializeField] private string lookingUpBool = "LookingUp";
     [SerializeField, Min(0f)] private float movementDeadzone = 0.1f;
+    [Tooltip("How far up the stick / how firmly W must be held to look up.")]
+    [SerializeField, Range(0.1f, 1f)] private float lookUpThreshold = 0.5f;
 
     [SerializeField, Min(0.01f)] private float maxFallSpeedForBlend = 14f;
     [SerializeField, Min(0.01f)] private float maxRiseSpeedForBlend = 14f;
@@ -82,6 +86,11 @@ public class MoveAnimation : MonoBehaviour
             ? moveAction.ReadValue<Vector2>()
             : Vector2.zero;
 
+        // While locked into an attack, the animator sees "no input" so walk / turn
+        // parameters don't fight the attack animation.
+        if (playerMovement.IsDashing)
+            movement = Vector2.zero;
+
         bool directionLocked = playerMovement.IsJumpDirectionLocked;
         float horizontalInput = directionLocked
             ? playerMovement.PendingJumpDirection
@@ -90,10 +99,17 @@ public class MoveAnimation : MonoBehaviour
         if (Mathf.Abs(horizontalInput) < movementDeadzone)
             horizontalInput = 0f;
 
-        bool movingLeft = isGrounded && !directionLocked && horizontalInput < 0f;
-        bool movingRight = isGrounded && !directionLocked && horizontalInput > 0f;
+        bool facingLeft = horizontalInput < 0f;
+        bool facingRight = horizontalInput > 0f;
         bool jumping = !isGrounded && verticalVelocity > 0f;
         bool falling = !isGrounded && verticalVelocity <= 0f;
+
+        // Look up: standing on the ground, holding up, not walking, not mid-dash.
+        bool lookingUp = isGrounded
+                         && movement.y > lookUpThreshold
+                         && Mathf.Abs(movement.x) < movementDeadzone
+                         && !playerMovement.IsCrouching
+                         && !playerMovement.IsDashing;
 
         if (playerMovement.JumpPressed)
         {
@@ -106,11 +122,13 @@ public class MoveAnimation : MonoBehaviour
         }
 
         animator.SetBool("IsGrounded", isGrounded);
-        animator.SetBool(movingLeftBool, movingLeft);
-        animator.SetBool(movingRightBool, movingRight);
+        animator.SetBool(facingLeftBool, facingLeft);
+        animator.SetBool(facingRightBool, facingRight);
+        animator.SetBool(movingBool, facingLeft || facingRight);
         animator.SetBool(jumpingBool, jumping);
         animator.SetBool(fallingBool, falling);
         animator.SetBool(crouchingBool, playerMovement.IsCrouching);
+        animator.SetBool(lookingUpBool, lookingUp);
 
         // Blend tree values: 0 = left, 0.5 = in place, 1 = right.
         animator.SetFloat(moveBlendParameter, (horizontalInput + 1f) * 0.5f);
@@ -136,10 +154,12 @@ public class MoveAnimation : MonoBehaviour
         if (animator == null)
             return;
 
-        animator.SetBool(movingLeftBool, false);
-        animator.SetBool(movingRightBool, false);
+        animator.SetBool(facingLeftBool, false);
+        animator.SetBool(facingRightBool, false);
+        animator.SetBool(movingBool, false);
         animator.SetBool(jumpingBool, false);
         animator.SetBool(fallingBool, false);
+        animator.SetBool(lookingUpBool, false);
         animator.ResetTrigger(landingTrigger);
     }
 }

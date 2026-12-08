@@ -1,8 +1,11 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 public class PlayerDamage : MonoBehaviour
 {
+    private Animator animator;
+
     [Header("Player Setup")]
     [SerializeField] private int playerID; // Player 1 = 1, Player 2 = 2
 
@@ -37,18 +40,95 @@ public class PlayerDamage : MonoBehaviour
     [SerializeField] private Vector3 downOffset = new Vector3(0f, -1f, 0f);
     [SerializeField] private Vector3 neutralOffset = new Vector3(0.5f, 0f, 0f);
 
+    [Header("Down Tilt (ground only)")]
+    [Tooltip("Damage of each of the three sweeps (right, left, right).")]
+    [SerializeField] private float downTiltDamage = 6f;
+    [Tooltip("Radius of each sweep's hitbox.")]
+    [SerializeField] private float downTiltRange = 1f;
+    [Tooltip("How far to each side of the player the sweep hitbox sits (X), and its height (Y). Y = 0 is at the attack point's parent.")]
+    [SerializeField] private Vector2 downTiltOffset = new Vector2(1f, 0f);
+    [Tooltip("Seconds from pressing attack to the first sweep (match the animation's wind-up).")]
+    [SerializeField, Min(0f)] private float downTiltFirstHitDelay = 0.05f;
+    [Tooltip("Seconds between sweeps (right -> left -> right).")]
+    [SerializeField, Min(0f)] private float downTiltHitInterval = 0.12f;
+
+    private bool downTiltActive;
+    private Coroutine downTiltRoutine;
+
+    [Header("Jab (ground, no direction held)")]
+    [Tooltip("Damage of the jab. It hits both sides of the player at the same moment.")]
+    [SerializeField] private float jabDamage = 5f;
+    [Tooltip("Radius of each of the two jab hitboxes.")]
+    [SerializeField] private float jabRange = 0.8f;
+    [Tooltip("How far to each side of the player the two hitboxes sit (X), and their height (Y).")]
+    [SerializeField] private Vector2 jabOffset = new Vector2(0.8f, 0f);
+    [Tooltip("Seconds from pressing attack until the hitboxes appear (match the animation's wind-up).")]
+    [SerializeField, Min(0f)] private float jabHitDelay = 0.05f;
+
+    private Coroutine jabRoutine;
+
+    [Header("Side Tilt (ground, quick direction + attack)")]
+    [Tooltip("Damage of the side tilt.")]
+    [SerializeField] private float sideTiltDamage = 8f;
+    [Tooltip("Radius of the side tilt hitbox.")]
+    [SerializeField] private float sideTiltRange = 0.9f;
+    [Tooltip("How far in front of the player the hitbox sits (X, always in the tilt's direction) and its height (Y).")]
+    [SerializeField] private Vector2 sideTiltOffset = new Vector2(1f, 0f);
+    [Tooltip("Seconds from the tilt starting until the hitbox appears (match the animation's wind-up).")]
+    [SerializeField, Min(0f)] private float sideTiltHitDelay = 0.08f;
+
+    private Coroutine sideTiltRoutine;
+    private PlayerAttackAnimation attackScript;
+
     private Rigidbody2D rb;
     private SceneTestMovement movementScript;
     [SerializeField] private InputActionAsset playerControlsAsset;
     private InputAction moveAction;
     private InputAction attackAction;
 
+    private void OnEnable()
+    {
+        attackScript = GetComponent<PlayerAttackAnimation>();
+
+        if (attackScript != null)
+            attackScript.AttackStarted += OnAttackStarted;
+    }
+
+    private void OnDisable()
+    {
+        if (attackScript != null)
+            attackScript.AttackStarted -= OnAttackStarted;
+    }
+
+    // PlayerAttackAnimation decides tilt vs dash attack from the input timing and tells us here.
+    private void OnAttackStarted(PlayerAttackAnimation.AttackType type)
+    {
+        switch (type)
+        {
+            case PlayerAttackAnimation.AttackType.LTilt:
+                sideTiltRoutine = StartCoroutine(SideTiltRoutine(-1f));
+                break;
+
+            case PlayerAttackAnimation.AttackType.RTilt:
+                sideTiltRoutine = StartCoroutine(SideTiltRoutine(1f));
+                break;
+
+            case PlayerAttackAnimation.AttackType.LDash:
+            case PlayerAttackAnimation.AttackType.RDash:
+                // Dash attack keeps the generic hit for now. The attack script already plays its animation.
+                PerformAttack(false);
+                break;
+        }
+    }
+
     private void Awake()
     {
+        animator = GetComponent<Animator>();
+
         rb = GetComponent<Rigidbody2D>();
         movementScript = GetComponent<SceneTestMovement>();
         respawnPoint = transform.position; // Save initial position as default respawn
- 
+
         spriteRenderer = GetComponent<SpriteRenderer>();
 
 
@@ -85,9 +165,36 @@ public class PlayerDamage : MonoBehaviour
             // Add checks here to block attacks during ledge grab or hitstun
         }
 
-        if (attackAction != null && attackAction.triggered && Time.time >= lastAttackTime + attackDelay)
+        if (attackAction != null && attackAction.triggered && Time.time >= lastAttackTime + attackDelay
+            && !downTiltActive
+            && !(movementScript != null && movementScript.IsDashing)) // no new hits while locked into an attack
         {
-            PerformAttack();         
+            if (ShouldDownTilt())
+            {
+                // Same trigger PerformAttack fires, so the Animator still plays the attack animation.
+                if (animator != null)
+                    animator.SetTrigger("Attacking");
+
+                downTiltRoutine = StartCoroutine(DownTiltRoutine());
+            }
+            else if (ShouldJab())
+            {
+                // Same trigger PerformAttack fires, so the Animator still plays the jab animation.
+                if (animator != null)
+                    animator.SetTrigger("Attacking");
+
+                jabRoutine = StartCoroutine(JabRoutine());
+            }
+            else if (ShouldDeferToAttackScript())
+            {
+                // Ground + a left/right direction: PlayerAttackAnimation decides tilt or dash
+                // attack and calls OnAttackStarted, which does the hit.
+            }
+            else
+            {
+                PerformAttack();
+            }
+
             lastAttackTime = Time.time;
         }
 
@@ -96,6 +203,7 @@ public class PlayerDamage : MonoBehaviour
     private void UpdateAttackPointPosition()
     {
         if (attackPoint == null) return;
+        if (downTiltActive) return; // the down tilt places the hitbox itself
 
         Vector3 targetOffset = neutralOffset;
 
@@ -133,12 +241,164 @@ public class PlayerDamage : MonoBehaviour
         attackPoint.localPosition = targetOffset;
     }
 
-    private void PerformAttack()
+    // Down tilt only exists on the ground: holding down while standing on it.
+    // In the air, down + attack keeps using the normal downOffset hitbox (down air).
+    private bool ShouldDownTilt()
+    {
+        if (movementScript == null || moveAction == null || rb == null)
+            return false;
+
+        bool grounded = movementScript.IsGrounded && rb.linearVelocity.y <= 0.1f;
+        return grounded && moveAction.ReadValue<Vector2>().y < -0.5f;
+    }
+
+    // Standing on the ground holding left or right (not up / down).
+    private bool ShouldDeferToAttackScript()
+    {
+        if (attackScript == null || !attackScript.isActiveAndEnabled)
+            return false;
+
+        if (movementScript == null || moveAction == null || rb == null)
+            return false;
+
+        bool grounded = movementScript.IsGrounded && rb.linearVelocity.y <= 0.1f;
+        Vector2 input = moveAction.ReadValue<Vector2>();
+
+        return grounded && Mathf.Abs(input.x) > 0.3f && Mathf.Abs(input.y) <= 0.5f;
+    }
+
+    // Side tilt: one hitbox in front of the player, in the direction of the tilt.
+    private IEnumerator SideTiltRoutine(float side)
+    {
+        if (sideTiltHitDelay > 0f)
+            yield return new WaitForSeconds(sideTiltHitDelay);
+
+        Vector2 hitPos = (Vector2)transform.position
+                         + new Vector2(side * Mathf.Abs(sideTiltOffset.x), sideTiltOffset.y);
+
+        Debug.Log($"Player {playerID} side tilt ({(side < 0 ? "left" : "right")})");
+        DealHitsAt(hitPos, sideTiltRange, sideTiltDamage, side);
+
+        sideTiltRoutine = null;
+    }
+
+    // Jab: standing on the ground with no direction held.
+    private bool ShouldJab()
+    {
+        if (movementScript == null || moveAction == null || rb == null)
+            return false;
+
+        bool grounded = movementScript.IsGrounded && rb.linearVelocity.y <= 0.1f;
+        Vector2 input = moveAction.ReadValue<Vector2>();
+
+        // Same thresholds PlayerAttackAnimation uses for "a direction is held".
+        return grounded && Mathf.Abs(input.x) <= 0.3f && Mathf.Abs(input.y) <= 0.5f;
+    }
+
+    // Two hitboxes at once, one on each side of the player.
+    private IEnumerator JabRoutine()
+    {
+        if (jabHitDelay > 0f)
+            yield return new WaitForSeconds(jabHitDelay);
+
+        Vector2 origin = transform.position;
+        Vector2 rightPos = origin + new Vector2(Mathf.Abs(jabOffset.x), jabOffset.y);
+        Vector2 leftPos = origin + new Vector2(-Mathf.Abs(jabOffset.x), jabOffset.y);
+
+        // A target standing inside both boxes is only hit once.
+        HashSet<PlayerDamage> alreadyHit = new HashSet<PlayerDamage>();
+
+        Debug.Log($"Player {playerID} jab (both sides)");
+        DealHitsAt(rightPos, jabRange, jabDamage, 1f, alreadyHit);
+        DealHitsAt(leftPos, jabRange, jabDamage, -1f, alreadyHit);
+
+        jabRoutine = null;
+    }
+
+    // Sweeps the hitbox right, then left, then right again.
+    private IEnumerator DownTiltRoutine()
+    {
+        downTiltActive = true;
+        float[] sweepSides = { 1f, -1f, 1f };
+
+        if (downTiltFirstHitDelay > 0f)
+            yield return new WaitForSeconds(downTiltFirstHitDelay);
+
+        for (int i = 0; i < sweepSides.Length; i++)
+        {
+            float side = sweepSides[i];
+            Vector3 offset = new Vector3(side * Mathf.Abs(downTiltOffset.x), downTiltOffset.y, 0f);
+
+            Vector2 hitPos;
+            if (attackPoint != null)
+            {
+                attackPoint.localPosition = offset;
+                hitPos = attackPoint.position;
+            }
+            else
+            {
+                hitPos = (Vector2)transform.position + (Vector2)offset;
+            }
+
+            Debug.Log($"Player {playerID} down tilt sweep {i + 1} ({(side < 0 ? "left" : "right")})");
+            DealHitsAt(hitPos, downTiltRange, downTiltDamage, side);
+
+            if (i < sweepSides.Length - 1)
+                yield return new WaitForSeconds(downTiltHitInterval);
+        }
+
+        downTiltActive = false;
+        downTiltRoutine = null;
+    }
+
+    private void CancelAttackRoutines()
+    {
+        if (sideTiltRoutine != null)
+            StopCoroutine(sideTiltRoutine);
+
+        sideTiltRoutine = null;
+
+        if (jabRoutine != null)
+            StopCoroutine(jabRoutine);
+
+        jabRoutine = null;
+
+        if (downTiltRoutine != null)
+            StopCoroutine(downTiltRoutine);
+
+        downTiltRoutine = null;
+        downTiltActive = false;
+    }
+
+    // Damages every other player inside the circle, launching them sideways away from this player.
+    private void DealHitsAt(Vector2 position, float radius, float damage, float fallbackSide, HashSet<PlayerDamage> alreadyHit = null)
+    {
+        Collider2D[] hitPlayers = Physics2D.OverlapCircleAll(position, radius, playerLayer);
+
+        foreach (Collider2D hit in hitPlayers)
+        {
+            if (hit.gameObject == gameObject) continue;
+
+            PlayerDamage enemyDamage = hit.GetComponent<PlayerDamage>();
+            if (enemyDamage == null) continue;
+            if (alreadyHit != null && !alreadyHit.Add(enemyDamage)) continue;
+
+            float dx = hit.transform.position.x - transform.position.x;
+            float dirX = Mathf.Abs(dx) > 0.01f ? Mathf.Sign(dx) : fallbackSide;
+
+            enemyDamage.TakeDamage(damage, new Vector2(dirX, 0.3f));
+            Debug.Log($"{gameObject.name} hit {hit.gameObject.name}!");
+        }
+    }
+
+    private void PerformAttack(bool playAnimation = true)
     {
         Debug.Log($"Player {playerID} performed an attack!");
 
         // Set the attackPoint's local position based on the calculated offset
         Vector2 checkPos = attackPoint != null ? (Vector2)attackPoint.position : (Vector2)transform.position;
+        if (playAnimation && animator != null)
+            animator.SetTrigger("Attacking");
 
         Collider2D[] hitPlayers = Physics2D.OverlapCircleAll(checkPos, attackRange, playerLayer);
 
@@ -173,6 +433,8 @@ public class PlayerDamage : MonoBehaviour
             Debug.Log("Attack blocked");
             return;
         }
+
+        CancelAttackRoutines();
         // Add damage %
         currentPercentage += damageAmount;
 
@@ -236,6 +498,18 @@ public class PlayerDamage : MonoBehaviour
         Vector2 drawPos = attackPoint != null ? (Vector2)attackPoint.position : (Vector2)transform.position;
         Gizmos.color = Color.yellow;
         Gizmos.DrawWireSphere(drawPos, attackRange);
+
+        // Side tilt hitboxes (magenta): in front of the player, both directions shown.
+        Gizmos.color = Color.magenta;
+        Vector3 tiltCenter = transform.position;
+        Gizmos.DrawWireSphere(tiltCenter + new Vector3(Mathf.Abs(sideTiltOffset.x), sideTiltOffset.y, 0f), sideTiltRange);
+        Gizmos.DrawWireSphere(tiltCenter + new Vector3(-Mathf.Abs(sideTiltOffset.x), sideTiltOffset.y, 0f), sideTiltRange);
+
+        // Jab hitboxes (cyan): one on each side of the player.
+        Gizmos.color = Color.cyan;
+        Vector3 center = transform.position;
+        Gizmos.DrawWireSphere(center + new Vector3(Mathf.Abs(jabOffset.x), jabOffset.y, 0f), jabRange);
+        Gizmos.DrawWireSphere(center + new Vector3(-Mathf.Abs(jabOffset.x), jabOffset.y, 0f), jabRange);
     }
 
     // Helper getters for UI display
