@@ -1,5 +1,36 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1224182372140475859
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7527139022299931343}
+  m_Layer: 14
+  m_Name: LedgeCheck
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7527139022299931343
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1224182372140475859}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.002, y: 0.124, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7131660759066408702}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1907504479665148533
 GameObject:
   m_ObjectHideFlags: 0
@@ -25,7 +56,7 @@ Transform:
   m_GameObject: {fileID: 1907504479665148533}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -0.01, y: -0.396, z: 0}
+  m_LocalPosition: {x: 0.013, y: -0.18, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -56,7 +87,7 @@ Transform:
   m_GameObject: {fileID: 3236438083676583768}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 1.42, y: 0.003, z: 0}
+  m_LocalPosition: {x: 0.47, y: -0.07, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -74,9 +105,10 @@ GameObject:
   - component: {fileID: 7837638367861687196}
   - component: {fileID: 5619512276585841379}
   - component: {fileID: 3117392555417391188}
+  - component: {fileID: 6393888971076936833}
   - component: {fileID: 1903240571292675331}
   - component: {fileID: 924124048138817362}
-  - component: {fileID: 2761535878476163452}
+  - component: {fileID: 7882509493949586301}
   m_Layer: 14
   m_Name: Player 1
   m_TagString: Untagged
@@ -94,11 +126,12 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -4.502, y: -2.489, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 2.5054398, y: 2.5054398, z: 2.5054398}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 8401879049248941340}
   - {fileID: 1509621666774349871}
+  - {fileID: 7527139022299931343}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!212 &7837638367861687196
@@ -150,7 +183,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: -2413806693520163455, guid: a86470a33a6bf42c4b3595704624658b, type: 3}
+  m_Sprite: {fileID: -6429851349536332370, guid: 90074d673367c3f408164403082f79ee, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -170,7 +203,7 @@ BoxCollider2D:
   m_Enabled: 1
   serializedVersion: 3
   m_Density: 1
-  m_Material: {fileID: 6200000, guid: dee3f91552a98e945b0562bb8a5fd2d3, type: 2}
+  m_Material: {fileID: 0}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -194,17 +227,17 @@ BoxCollider2D:
   m_UsedByEffector: 0
   m_CompositeOperation: 0
   m_CompositeOrder: 0
-  m_Offset: {x: 0, y: 0}
+  m_Offset: {x: 0.00021505356, y: -0.00060129166}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0.5, y: 0.5}
-    oldSize: {x: 1, y: 1}
+    oldSize: {x: 0.51, y: 0.44}
     newSize: {x: 1, y: 1}
     adaptiveTilingThreshold: 0.5
     drawMode: 0
     adaptiveTiling: 0
   m_AutoTiling: 0
-  m_Size: {x: 1, y: 1}
+  m_Size: {x: 0.5150528, y: 0.44260645}
   m_EdgeRadius: 0
 --- !u!50 &3117392555417391188
 Rigidbody2D:
@@ -222,7 +255,7 @@ Rigidbody2D:
   m_LinearDamping: 0
   m_AngularDamping: 0.05
   m_GravityScale: 1
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 6200000, guid: dee3f91552a98e945b0562bb8a5fd2d3, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -233,6 +266,28 @@ Rigidbody2D:
   m_SleepingMode: 1
   m_CollisionDetection: 0
   m_Constraints: 4
+--- !u!95 &6393888971076936833
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3320028116945836069}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: c9b81ae99fa40d941bbdf8c1714d53fa, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
 --- !u!114 &1903240571292675331
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -246,7 +301,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SceneTestMovement
   playerID: 1
-  moveSpeed: 4
+  moveSpeed: 5.5
   jumpForce: 7
   maxJumps: 2
   groundCheck: {fileID: 8401879049248941340}
@@ -255,7 +310,34 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 1024
   brakingMultiplier: 0.98
-  brakingStartPercent: 0.272
+  brakingStartPercent: 0.99
+  ledgeCheck: {fileID: 7527139022299931343}
+  ledgeLayer:
+    serializedVersion: 2
+    m_Bits: 65536
+  ledgeCheckRadius: 0.7
+  ledgeCooldownDuration: 0.5
+  climbUpSpeed: 10
+  climbDurationUp: 0.08
+  climbDurationForward: 0.3
+  ledgeSnapOffset: {x: -1.2, y: 0.24}
+  jumpRiseSpeed: 9
+  airJumpRiseSpeed: 9
+  groundJumpDuration: 0.4
+  shortHopDuration: 0.05
+  airJumpDuration: 0.35
+  airShortHopDuration: 0.04
+  normalFallSpeed: 7.8
+  fallAcceleration: 70
+  dashSpeed: 9
+  dashDoubleTapWindow: 0.62
+  dashDirectionThreshold: 0.62
+  fastFallSpeed: 13
+  doubleTapWindow: 0.25
+  downThreshold: -0.7
+  playerControlsAsset: {fileID: -944628639613478452, guid: 59e2bcf51d91c504ea94970e087d14a0, type: 3}
+  jumpDirectionDeadzone: 0.1
+  jumpPreparationDuration: 0.06
 --- !u!114 &924124048138817362
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -274,15 +356,29 @@ MonoBehaviour:
   respawnPoint: {x: -0.04, y: 6.14, z: 0}
   attackDamage: 10
   attackRange: 0.5
+  attackDelay: 0.5
+  lastAttackTime: 0
   playerLayer:
     serializedVersion: 2
     m_Bits: 16384
   attackPoint: {fileID: 1509621666774349871}
-  baseKnockback: 10
-  percentageMultiplier: 0.2
+  baseKnockback: 2
+  percentageMultiplier: 0.16
   hitstopDuration: 0.12
+  hitstopPerPercent: 0.0025
+  maxHitstopDuration: 0.14
   hitstunDuration: 0.5
---- !u!114 &2761535878476163452
+  immunityDuration: 3
+  flashInterval: 0.15
+  hitParticlesPrefab: {fileID: 4058895210777792414, guid: 11f5313940963724b9e61daba470a39e, type: 3}
+  koParticlesPrefab: {fileID: 3850723071920752708, guid: 0d4eb929973fcbc4fba594abfac56467, type: 3}
+  stageCenter: {fileID: 0}
+  sideOffset: {x: 0.5, y: 0, z: 0}
+  upOffset: {x: 0, y: 0.4, z: 0}
+  downOffset: {x: 0, y: -0.4, z: 0}
+  neutralOffset: {x: 0.2, y: 0, z: 0}
+  playerControlsAsset: {fileID: -944628639613478452, guid: 59e2bcf51d91c504ea94970e087d14a0, type: 3}
+--- !u!114 &7882509493949586301
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -291,7 +387,18 @@ MonoBehaviour:
   m_GameObject: {fileID: 3320028116945836069}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5fa72c6655662d64dbebcb846ff1330b, type: 3}
+  m_Script: {fileID: 11500000, guid: d00b1533b924311458a37afb15a620dd, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AttackTest
-  targetPlayer: {fileID: 924124048138817362}
+  m_EditorClassIdentifier: Assembly-CSharp::MoveAnimation
+  playerControlsAsset: {fileID: -944628639613478452, guid: 59e2bcf51d91c504ea94970e087d14a0, type: 3}
+  playerID: 1
+  animator: {fileID: 6393888971076936833}
+  movingLeftBool: MovingLeft
+  movingRightBool: MovingRight
+  jumpingBool: Jumping
+  fallingBool: Falling
+  landingTrigger: Landing
+  moveBlendParameter: MoveGround
+  movementDeadzone: 0.1
+  maxFallSpeedForBlend: 14
+  maxRiseSpeedForBlend: 14

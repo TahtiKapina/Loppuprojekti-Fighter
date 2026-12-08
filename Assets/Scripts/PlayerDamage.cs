@@ -27,9 +27,17 @@ public class PlayerDamage : MonoBehaviour
     [SerializeField] private float percentageMultiplier = 0.05f;
     [Header("Immunity Settings")]
     [SerializeField] private float hitstopDuration = 0.07f;
+    [SerializeField] private float hitstopPerPercent = 0.0005f; // +0.05s at 100%
+    [SerializeField] private float maxHitstopDuration = 0.14f;
     [SerializeField] private float hitstunDuration = 0.2f;
     [SerializeField] private float immunityDuration = 3f;
     [SerializeField] private float flashInterval = 0.15f;
+
+    [Header("Particle Effects")]
+    [SerializeField] private ParticleSystem hitParticlesPrefab;
+    [SerializeField] private ParticleSystem koParticlesPrefab;
+    [SerializeField] private Transform stageCenter;
+
 
     private bool isImmune = false;
     private SpriteRenderer spriteRenderer;
@@ -439,20 +447,40 @@ public class PlayerDamage : MonoBehaviour
         currentPercentage += damageAmount;
 
         float calculatedForce = baseKnockback + (currentPercentage * percentageMultiplier);
+        float scaledHitstop = Mathf.Min(maxHitstopDuration,hitstopDuration + (currentPercentage * hitstopPerPercent));
+
+        SpawnHitParticles(transform.position, attackDirection);
 
         rb.linearVelocity = Vector2.zero;
 
-        StartCoroutine(HitstopAndLaunch(attackDirection, calculatedForce));
+        StartCoroutine(HitstopAndLaunch(attackDirection, calculatedForce, scaledHitstop));
     }
 
-    private IEnumerator HitstopAndLaunch(Vector2 direction, float force)
+    private void SpawnHitParticles(Vector3 hitPosition, Vector2 hitDirection)
+    {
+        if (hitParticlesPrefab == null) return;
+
+        float angle = hitDirection.sqrMagnitude > 0.001f
+            ? Mathf.Atan2(hitDirection.y, hitDirection.x) * Mathf.Rad2Deg
+            : 0f;
+
+        ParticleSystem instance = Instantiate(hitParticlesPrefab, hitPosition, Quaternion.Euler(0f, 0f, angle));
+        var main = instance.main;
+        main.loop = false;
+        instance.Play();
+
+        float lifetime = main.duration + main.startLifetime.constantMax;
+        Destroy(instance.gameObject, lifetime + 0.1f);
+    }
+
+    private IEnumerator HitstopAndLaunch(Vector2 direction, float force, float freezeDuration)
     {
         // 1. Freeze movement script and physics simulation completely for a split second
-        movementScript.ApplyHitstun(hitstopDuration + hitstunDuration); // Keep input locked
+        movementScript.ApplyHitstun(freezeDuration + hitstunDuration); // Keep input locked
         rb.simulated = false;
 
         // Wait in real-time for the hitstop freeze effect
-        yield return new WaitForSecondsRealtime(hitstopDuration);
+        yield return new WaitForSecondsRealtime(freezeDuration);
 
         // 2. Unfreeze physics
         rb.simulated = true;
@@ -469,7 +497,8 @@ public class PlayerDamage : MonoBehaviour
     {
         stocks--;
         Debug.Log($"Stock lost! Stocks remaining: {stocks}");
-
+        
+        SpawnKOParticles(transform.position);
         if (stocks > 0)
         {
             Respawn();
@@ -480,6 +509,29 @@ public class PlayerDamage : MonoBehaviour
             Debug.Log("Game Over!");
             gameObject.SetActive(false); // Hide player
         }
+
+        
+    }
+
+    private void SpawnKOParticles(Vector3 koPosition)
+    {
+        if (koParticlesPrefab == null) return;
+
+        Vector3 targetCenter = stageCenter != null ? stageCenter.position : Vector3.zero;
+        Vector3 inwardDir = (targetCenter - koPosition).normalized;
+        if (inwardDir.sqrMagnitude < 0.001f)
+            inwardDir = Vector3.up;
+
+        // Points the Cone's +Z emission axis inward toward the stage
+        Quaternion rotation = Quaternion.LookRotation(inwardDir, Vector3.back);
+
+        ParticleSystem instance = Instantiate(koParticlesPrefab, koPosition, rotation);
+        var main = instance.main;
+        main.loop = false;
+        instance.Play();
+
+        float lifetime = main.duration + main.startLifetime.constantMax;
+        Destroy(instance.gameObject, lifetime + 0.1f);
     }
 
     private void Respawn()
