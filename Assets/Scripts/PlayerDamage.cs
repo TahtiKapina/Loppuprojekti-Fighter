@@ -187,9 +187,28 @@ public class PlayerDamage : MonoBehaviour
         float calculatedForce = baseKnockback + (currentPercentage * percentageMultiplier);
         float scaledHitstop = Mathf.Min(maxHitstopDuration,hitstopDuration + (currentPercentage * hitstopPerPercent));
 
+        SpawnHitParticles(transform.position, attackDirection);
+
         rb.linearVelocity = Vector2.zero;
 
         StartCoroutine(HitstopAndLaunch(attackDirection, calculatedForce, scaledHitstop));
+    }
+
+    private void SpawnHitParticles(Vector3 hitPosition, Vector2 hitDirection)
+    {
+        if (hitParticlesPrefab == null) return;
+
+        float angle = hitDirection.sqrMagnitude > 0.001f
+            ? Mathf.Atan2(hitDirection.y, hitDirection.x) * Mathf.Rad2Deg
+            : 0f;
+
+        ParticleSystem instance = Instantiate(hitParticlesPrefab, hitPosition, Quaternion.Euler(0f, 0f, angle));
+        var main = instance.main;
+        main.loop = false;
+        instance.Play();
+
+        float lifetime = main.duration + main.startLifetime.constantMax;
+        Destroy(instance.gameObject, lifetime + 0.1f);
     }
 
     private IEnumerator HitstopAndLaunch(Vector2 direction, float force, float freezeDuration)
