@@ -15,7 +15,6 @@ public class MoveAnimation : MonoBehaviour
     [SerializeField] private string fallingBool = "Falling";
     [SerializeField] private string landingTrigger = "Landing";
     [SerializeField] private string moveBlendParameter = "MoveGround";
-    [SerializeField] private string crouchingBool = "Crouching";
     [SerializeField, Min(0f)] private float movementDeadzone = 0.1f;
 
     [SerializeField, Min(0.01f)] private float maxFallSpeedForBlend = 14f;
@@ -110,7 +109,6 @@ public class MoveAnimation : MonoBehaviour
         animator.SetBool(movingRightBool, movingRight);
         animator.SetBool(jumpingBool, jumping);
         animator.SetBool(fallingBool, falling);
-        animator.SetBool(crouchingBool, playerMovement.IsCrouching);
 
         // Blend tree values: 0 = left, 0.5 = in place, 1 = right.
         animator.SetFloat(moveBlendParameter, (horizontalInput + 1f) * 0.5f);

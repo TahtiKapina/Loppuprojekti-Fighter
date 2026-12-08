@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: abead1d4f4dbba34cabb4fcd25543df0
+guid: 90074d673367c3f408164403082f79ee
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -7748688316651120060
-    second: Reload_0
+      213: -6429851349536332370
+    second: Mr.Slots_Idle1_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -77,7 +77,7 @@ TextureImporter:
     textureFormat: -1
     textureCompression: 1
     compressionQuality: 50
-    crunchedCompression: 0
+    crunchedCompression: 1
     allowsAlphaSplitting: 0
     overridden: 0
     ignorePlatformSupport: 0
@@ -113,12 +113,12 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: Reload_0
+      name: Mr.Slots_Idle1_0
       rect:
         serializedVersion: 2
         x: 5
         y: 14
-        width: 50
+        width: 51
         height: 44
       alignment: 0
       pivot: {x: 0, y: 0}
@@ -128,8 +128,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 44a5ac2c701277490800000000000000
-      internalID: -7748688316651120060
+      spriteID: ea52250b34494c6a0800000000000000
+      internalID: -6429851349536332370
       vertices: []
       indices: 
       edges: []
@@ -148,7 +148,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      Reload_0: -7748688316651120060
+      Mr.Slots_Idle1_0: -6429851349536332370
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
