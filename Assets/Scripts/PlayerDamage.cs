@@ -27,17 +27,9 @@ public class PlayerDamage : MonoBehaviour
     [SerializeField] private float percentageMultiplier = 0.05f;
     [Header("Immunity Settings")]
     [SerializeField] private float hitstopDuration = 0.07f;
-    [SerializeField] private float hitstopPerPercent = 0.0005f; // +0.05s at 100%
-    [SerializeField] private float maxHitstopDuration = 0.14f;
     [SerializeField] private float hitstunDuration = 0.2f;
     [SerializeField] private float immunityDuration = 3f;
     [SerializeField] private float flashInterval = 0.15f;
-
-    [Header("Particle Effects")]
-    [SerializeField] private ParticleSystem hitParticlesPrefab;
-    [SerializeField] private ParticleSystem koParticlesPrefab;
-    [SerializeField] private Transform stageCenter;
-
 
     private bool isImmune = false;
     private SpriteRenderer spriteRenderer;
@@ -94,6 +86,11 @@ public class PlayerDamage : MonoBehaviour
     private InputAction moveAction;
     private InputAction attackAction;
 
+    [Header("Hit Effect")]
+    [SerializeField] private GameObject explosionEffectPrefab;
+    [SerializeField, Min(0.1f)] private float explosionEffectLifetime = 2f;
+    [SerializeField] private string explosionTrigger = "Explode";
+
     private void OnEnable()
     {
         attackScript = GetComponent<PlayerAttackAnimation>();
@@ -124,7 +121,7 @@ public class PlayerDamage : MonoBehaviour
             case PlayerAttackAnimation.AttackType.LDash:
             case PlayerAttackAnimation.AttackType.RDash:
                 // Dash attack keeps the generic hit for now. The attack script already plays its animation.
-                PerformAttack(false);
+                PerformAttack();
                 break;
         }
     }
@@ -175,21 +172,17 @@ public class PlayerDamage : MonoBehaviour
 
         if (attackAction != null && attackAction.triggered && Time.time >= lastAttackTime + attackDelay
             && !downTiltActive
-            && !(movementScript != null && movementScript.IsDashing)) // no new hits while locked into an attack
+            && !(movementScript != null && movementScript.IsAttackLocked)) // no new hits while locked into an attack
         {
             if (ShouldDownTilt())
             {
-                // Same trigger PerformAttack fires, so the Animator still plays the attack animation.
-                if (animator != null)
-                    animator.SetTrigger("Attacking");
-
+                // PlayerAttackAnimation plays the down tilt animation itself.
                 downTiltRoutine = StartCoroutine(DownTiltRoutine());
             }
             else if (ShouldJab())
             {
-                // Same trigger PerformAttack fires, so the Animator still plays the jab animation.
-                if (animator != null)
-                    animator.SetTrigger("Attacking");
+                // The jab is the one attack the Animator plays from the trigger.
+                SetAttackTrigger();
 
                 jabRoutine = StartCoroutine(JabRoutine());
             }
@@ -288,6 +281,34 @@ public class PlayerDamage : MonoBehaviour
         DealHitsAt(hitPos, sideTiltRange, sideTiltDamage, side);
 
         sideTiltRoutine = null;
+    }
+
+    private Coroutine clearTriggerRoutine;
+
+    // Sets the Animator's Attacking trigger, and takes it back after a moment if nothing used it.
+    // A trigger nobody consumes stays set until something does, which used to cause a phantom
+    // jab on landing, or an attack replaying by itself after the first one ended.
+    private void SetAttackTrigger()
+    {
+        if (animator == null)
+            return;
+
+        animator.SetTrigger("Attacking");
+
+        if (clearTriggerRoutine != null)
+            StopCoroutine(clearTriggerRoutine);
+
+        clearTriggerRoutine = StartCoroutine(ClearAttackTriggerAfterDelay());
+    }
+
+    private IEnumerator ClearAttackTriggerAfterDelay()
+    {
+        yield return new WaitForSeconds(0.15f);
+
+        if (animator != null)
+            animator.ResetTrigger("Attacking");
+
+        clearTriggerRoutine = null;
     }
 
     // Jab: standing on the ground with no direction held.
@@ -399,15 +420,12 @@ public class PlayerDamage : MonoBehaviour
         }
     }
 
-    private void PerformAttack(bool playAnimation = true)
+    private void PerformAttack()
     {
         Debug.Log($"Player {playerID} performed an attack!");
 
         // Set the attackPoint's local position based on the calculated offset
         Vector2 checkPos = attackPoint != null ? (Vector2)attackPoint.position : (Vector2)transform.position;
-        if (playAnimation && animator != null)
-            animator.SetTrigger("Attacking");
-
         Collider2D[] hitPlayers = Physics2D.OverlapCircleAll(checkPos, attackRange, playerLayer);
 
         foreach (Collider2D hit in hitPlayers)
@@ -442,45 +460,26 @@ public class PlayerDamage : MonoBehaviour
             return;
         }
 
+        SpawnHitEffect();
+
         CancelAttackRoutines();
-        // Add damage %
         currentPercentage += damageAmount;
 
         float calculatedForce = baseKnockback + (currentPercentage * percentageMultiplier);
-        float scaledHitstop = Mathf.Min(maxHitstopDuration,hitstopDuration + (currentPercentage * hitstopPerPercent));
-
-        SpawnHitParticles(transform.position, attackDirection);
 
         rb.linearVelocity = Vector2.zero;
 
-        StartCoroutine(HitstopAndLaunch(attackDirection, calculatedForce, scaledHitstop));
+        StartCoroutine(HitstopAndLaunch(attackDirection, calculatedForce));
     }
 
-    private void SpawnHitParticles(Vector3 hitPosition, Vector2 hitDirection)
-    {
-        if (hitParticlesPrefab == null) return;
-
-        float angle = hitDirection.sqrMagnitude > 0.001f
-            ? Mathf.Atan2(hitDirection.y, hitDirection.x) * Mathf.Rad2Deg
-            : 0f;
-
-        ParticleSystem instance = Instantiate(hitParticlesPrefab, hitPosition, Quaternion.Euler(0f, 0f, angle));
-        var main = instance.main;
-        main.loop = false;
-        instance.Play();
-
-        float lifetime = main.duration + main.startLifetime.constantMax;
-        Destroy(instance.gameObject, lifetime + 0.1f);
-    }
-
-    private IEnumerator HitstopAndLaunch(Vector2 direction, float force, float freezeDuration)
+    private IEnumerator HitstopAndLaunch(Vector2 direction, float force)
     {
         // 1. Freeze movement script and physics simulation completely for a split second
-        movementScript.ApplyHitstun(freezeDuration + hitstunDuration); // Keep input locked
+        movementScript.ApplyHitstun(hitstopDuration + hitstunDuration); // Keep input locked
         rb.simulated = false;
 
         // Wait in real-time for the hitstop freeze effect
-        yield return new WaitForSecondsRealtime(freezeDuration);
+        yield return new WaitForSecondsRealtime(hitstopDuration);
 
         // 2. Unfreeze physics
         rb.simulated = true;
@@ -497,8 +496,7 @@ public class PlayerDamage : MonoBehaviour
     {
         stocks--;
         Debug.Log($"Stock lost! Stocks remaining: {stocks}");
-        
-        SpawnKOParticles(transform.position);
+
         if (stocks > 0)
         {
             Respawn();
@@ -509,29 +507,6 @@ public class PlayerDamage : MonoBehaviour
             Debug.Log("Game Over!");
             gameObject.SetActive(false); // Hide player
         }
-
-        
-    }
-
-    private void SpawnKOParticles(Vector3 koPosition)
-    {
-        if (koParticlesPrefab == null) return;
-
-        Vector3 targetCenter = stageCenter != null ? stageCenter.position : Vector3.zero;
-        Vector3 inwardDir = (targetCenter - koPosition).normalized;
-        if (inwardDir.sqrMagnitude < 0.001f)
-            inwardDir = Vector3.up;
-
-        // Points the Cone's +Z emission axis inward toward the stage
-        Quaternion rotation = Quaternion.LookRotation(inwardDir, Vector3.back);
-
-        ParticleSystem instance = Instantiate(koParticlesPrefab, koPosition, rotation);
-        var main = instance.main;
-        main.loop = false;
-        instance.Play();
-
-        float lifetime = main.duration + main.startLifetime.constantMax;
-        Destroy(instance.gameObject, lifetime + 0.1f);
     }
 
     private void Respawn()
@@ -595,5 +570,25 @@ public class PlayerDamage : MonoBehaviour
         isImmune = false;
 
         Debug.Log("IMMUNITY ENDED!");
+    }
+
+    private void SpawnHitEffect()
+    {
+        if (explosionEffectPrefab == null)
+        {
+            Debug.LogWarning($"Explosion Effect Prefab is not assigned on {gameObject.name}.", this);
+            return;
+        }
+
+        GameObject effect = Instantiate(
+            explosionEffectPrefab,
+            transform.position,
+            Quaternion.identity);
+
+        Animator effectAnimator = effect.GetComponent<Animator>();
+        if (effectAnimator != null && !string.IsNullOrEmpty(explosionTrigger))
+            effectAnimator.SetTrigger(explosionTrigger);
+
+        Destroy(effect, explosionEffectLifetime);
     }
 }

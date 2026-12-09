@@ -62,6 +62,7 @@ public class SceneTestMovement : MonoBehaviour
     [SerializeField] private float dashDoubleTapWindow = 0.22f;
     [SerializeField] private float dashDirectionThreshold = 0.6f;
 
+    // Ground double-tap run dash. (Separate from the attack lock below.)
     private bool isDashing = false;
     private int dashDirection = 0; // -1 = left, 1 = right, 0 = none
     private float lastTapTime = -1f;
@@ -93,10 +94,20 @@ public class SceneTestMovement : MonoBehaviour
     private bool isCrouching = false;
     public bool IsCrouching => isCrouching;
 
-    // ---- Dash attack (driven by PlayerAttackAnimation) ----
-    
-    private float dashVelocityX = 0f;
-    public bool IsDashing => isDashing;
+    // ---- Attack lock (dash attack, tilts... driven by PlayerAttackAnimation) ----
+    // Its own flag, so it can never get mixed up with the double-tap run dash above.
+    private bool isAttackLocked = false;
+    private float attackDashVelocityX = 0f;
+    private float lockStartTime = 0f;
+    public bool IsAttackLocked => isAttackLocked;
+
+    // Backward-compatible status property from the previous version.
+    // In the previous version, the same flag represented both run dashes and attack locks.
+    public bool IsDashing => isDashing || isAttackLocked;
+
+    [Header("Attack Lock Safety")]
+    [Tooltip("Safety net: no attack lock can hold the player longer than this many seconds. Keep it above your longest attack + end lag.")]
+    [SerializeField, Min(0.5f)] private float maxLockSeconds = 4f;
 
     private Rigidbody2D rb;
     [SerializeField] private InputActionAsset playerControlsAsset;
@@ -119,6 +130,7 @@ public class SceneTestMovement : MonoBehaviour
     [SerializeField, Min(0f)] private float jumpPreparationDuration = 0.25f;
     private float jumpPreparationTimer;
     private bool waitingForAirborne = false;
+    private float waitingForAirborneTimer = 0f;
 
     public bool IsJumpDirectionLocked => isPreparingToJump || waitingForAirborne;
 
@@ -215,11 +227,20 @@ public class SceneTestMovement : MonoBehaviour
             return;
         }
 
-        // Dash attack: no input, jumping, crouching or turning until the dash ends.
-        if (isDashing)
+        // Attack lock (dash attack, tilts...): no input, jumping, crouching or turning until it ends.
+        if (isAttackLocked)
         {
-            UpdateGroundState();
-            return;
+            if (Time.time - lockStartTime > maxLockSeconds)
+            {
+                Debug.LogWarning($"[AttackLock] Held for over {maxLockSeconds:F1}s, so it was force-released. " +
+                                 "Something kept the player locked (an attack animation that never ends?).", this);
+                EndAttackLock();
+            }
+            else
+            {
+                UpdateGroundState();
+                return;
+            }
         }
 
         // Read movement input values from the New Input System
@@ -292,7 +313,7 @@ public class SceneTestMovement : MonoBehaviour
                 {
                     StartCoroutine(PerformLedgeClimb());
                 }
-                else if (vertical < -0.5f)
+                else if (vertical < -0.5f || (Keyboard.current != null && Keyboard.current.sKey.wasPressedThisFrame))
                 {
                     ReleaseLedge();
                 }
@@ -398,6 +419,19 @@ public class SceneTestMovement : MonoBehaviour
         if (waitingForAirborne && rb.linearVelocity.y > 0f)
             waitingForAirborne = false;
 
+        // Safety: if the jump has launched but the player never actually rose, don't stay frozen in "takeoff".
+        if (waitingForAirborne && !isPreparingToJump)
+        {
+            waitingForAirborneTimer += Time.deltaTime;
+
+            if (waitingForAirborneTimer > 0.3f)
+                waitingForAirborne = false;
+        }
+        else
+        {
+            waitingForAirborneTimer = 0f;
+        }
+
         if (isPreparingToJump)
         {
             jumpPreparationTimer -= Time.deltaTime;
@@ -424,16 +458,19 @@ public class SceneTestMovement : MonoBehaviour
     }
 
     /// <summary>Locks the player into a dash attack. direction: -1 = left, 1 = right.</summary>
-    public bool BeginDash(int direction)
+    public bool BeginAttackDash(int direction)
     {
         if (isHitStunned || isLedgeGrabbed || isClimbingLedge)
             return false;
 
-        isDashing = true;
-        dashVelocityX = 0f;
+        isAttackLocked = true;
+        lockStartTime = Time.time;
+        attackDashVelocityX = 0f;
         isFacingRight = direction > 0;
 
-        // Cancel anything that would fight the dash.
+        // Cancel anything that would fight the attack.
+        isDashing = false;
+        dashDirection = 0;
         horizontalInput = 0f;
         isCrouching = false;
         isFastFalling = false;
@@ -447,18 +484,21 @@ public class SceneTestMovement : MonoBehaviour
 
     /// <summary>
     /// Locks the player in place (no moving, jumping, crouching or turning) without changing
-    /// which way they face. Used by attacks like up tilt. Release with EndDash().
+    /// which way they face. Used by attacks like up tilt. Release with EndAttackLock().
     /// </summary>
     public bool BeginAttackLock()
     {
         if (isHitStunned || isLedgeGrabbed || isClimbingLedge)
             return false;
 
-        isDashing = true;
-        dashVelocityX = 0f;
+        isAttackLocked = true;
+        lockStartTime = Time.time;
+        attackDashVelocityX = 0f;
 
         // isCrouching is left as it was, so a crouching attack (down tilt) stays crouched
         // and the Animator doesn't drop out of Crouch while it plays.
+        isDashing = false;
+        dashDirection = 0;
         horizontalInput = 0f;
         isFastFalling = false;
         isPreparingToJump = false;
@@ -469,23 +509,50 @@ public class SceneTestMovement : MonoBehaviour
         return true;
     }
 
-    /// <summary>Sets the horizontal glide speed while dashing (units/sec, signed).</summary>
-    public void SetDashVelocity(float velocityX)
+    /// <summary>Sets the horizontal glide speed during a dash attack (units/sec, signed).</summary>
+    public void SetAttackDashVelocity(float velocityX)
     {
-        dashVelocityX = velocityX;
+        attackDashVelocityX = velocityX;
     }
 
     /// <summary>Gives control back to the player.</summary>
+    public void EndAttackLock()
+    {
+        isAttackLocked = false;
+        attackDashVelocityX = 0f;
+    }
+
+    // -------------------------------------------------------------------------
+    // Backward-compatible methods from the previous version.
+    // These allow scripts that still call BeginDash / SetDashVelocity / EndDash
+    // to work with the newer, separate attack-lock system.
+    // -------------------------------------------------------------------------
+
+    /// <summary>Legacy alias for BeginAttackDash.</summary>
+    public bool BeginDash(int direction)
+    {
+        return BeginAttackDash(direction);
+    }
+
+    /// <summary>Legacy alias for SetAttackDashVelocity.</summary>
+    public void SetDashVelocity(float velocityX)
+    {
+        SetAttackDashVelocity(velocityX);
+    }
+
+    /// <summary>Legacy alias for ending an attack dash and clearing the run-dash state.</summary>
     public void EndDash()
     {
+        EndAttackLock();
         isDashing = false;
-        dashVelocityX = 0f;
+        dashDirection = 0;
     }
 
     private void GrabLedge(Transform ledgeTransform)
     {
         isFastFalling = false;
         isDashing = false;
+        isAttackLocked = false;
         isCrouching = false;
         dashDirection = 0;
 
@@ -648,13 +715,13 @@ public class SceneTestMovement : MonoBehaviour
         if (isHitStunned || isClimbingLedge || isLedgeGrabbed)
             return;
 
-        if (isDashing)
+        if (isAttackLocked)
         {
-            float dashY = isGrounded
+            float lockedY = isGrounded
                 ? Mathf.Min(rb.linearVelocity.y, 0f)
                 : Mathf.MoveTowards(rb.linearVelocity.y, -normalFallSpeed, fallAcceleration * Time.fixedDeltaTime);
 
-            rb.linearVelocity = new Vector2(dashVelocityX, dashY);
+            rb.linearVelocity = new Vector2(attackDashVelocityX, lockedY);
             return;
         }
 
@@ -705,9 +772,16 @@ public class SceneTestMovement : MonoBehaviour
     }
     public void ApplyHitstun(float duration)
     {
-        EndDash(); // getting hit cancels a dash attack
+        EndAttackLock(); // getting hit cancels an attack lock
         isDashing = false;
         dashDirection = 0;
+
+        // ...and any jump that was being prepared, so these flags can't outlive the hit
+        isPreparingToJump = false;
+        waitingForAirborne = false;
+        isGroundedJump = false;
+        isAirJump = false;
+        jumpRiseTimer = 0f;
 
         if (isLedgeGrabbed)
         {
@@ -747,4 +821,15 @@ public class SceneTestMovement : MonoBehaviour
     }
 
     public bool IsGrounded => isGrounded;
+
+    /// <summary>One-line snapshot of every flag that can stop the player from acting (for debugging).</summary>
+    public string DebugStateReport()
+    {
+        return $"grounded={isGrounded}, hitStunned={isHitStunned} (timer {hitstunTimer:F2}), " +
+               $"attackLock={isAttackLocked}, runDash={isDashing}, " +
+               $"prepJump={isPreparingToJump}, waitAirborne={waitingForAirborne}, ledgeGrabbed={isLedgeGrabbed}, " +
+               $"climbingLedge={isClimbingLedge}, crouching={isCrouching}, " +
+               $"rbSimulated={(rb != null ? rb.simulated.ToString() : "null")}, " +
+               $"velocity={(rb != null ? rb.linearVelocity.ToString() : "null")}";
+    }
 }

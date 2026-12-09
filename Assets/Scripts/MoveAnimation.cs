@@ -88,7 +88,7 @@ public class MoveAnimation : MonoBehaviour
 
         // While locked into an attack, the animator sees "no input" so walk / turn
         // parameters don't fight the attack animation.
-        if (playerMovement.IsDashing)
+        if (playerMovement.IsAttackLocked)
             movement = Vector2.zero;
 
         bool directionLocked = playerMovement.IsJumpDirectionLocked;
@@ -109,7 +109,7 @@ public class MoveAnimation : MonoBehaviour
                          && movement.y > lookUpThreshold
                          && Mathf.Abs(movement.x) < movementDeadzone
                          && !playerMovement.IsCrouching
-                         && !playerMovement.IsDashing;
+                         && !playerMovement.IsAttackLocked;
 
         if (playerMovement.JumpPressed)
         {

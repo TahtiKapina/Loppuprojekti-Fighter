@@ -10,7 +10,9 @@ using UnityEngine.InputSystem;
 /// Ground:  direction + attack pressed together  -> Tilt
 ///          direction already held, then attack  -> Dash attack
 ///          up / down + attack                   -> UTilt / DTilt
-/// Air:     up / down + attack                   -> UAir / DAir
+/// Air:     up + attack, no left / right held    -> UAirNeutral
+///          up + attack, moving left / right     -> UAir / UAirR (by facing)
+///          down + attack                        -> DAir
 ///          direction you are facing + attack    -> FAir
 ///          direction opposite you + attack      -> BAir (you haven't turned yet)
 /// </summary>
@@ -23,7 +25,7 @@ public class PlayerAttackAnimation : MonoBehaviour
         // Ground
         LTilt, RTilt, UTilt, DTilt, LDash, RDash,
         // Air (the L / R suffix = which way the character is FACING when the attack starts)
-        UAir, UAirR, DAir, DAirR, FAirL, FAirR, BAirL, BAirR
+        UAir, UAirR, UAirNeutral, DAir, DAirR, FAirL, FAirR, BAirL, BAirR
     }
 
     [Header("Input")]
@@ -51,8 +53,10 @@ public class PlayerAttackAnimation : MonoBehaviour
     [SerializeField] private string lockTag = "LockMovement";
 
     [Header("Stick Thresholds")]
-    [SerializeField] private float verticalThreshold = 0.5f;
-    [SerializeField] private float horizontalThreshold = 0.3f;
+    [Tooltip("How far up / down the stick must be pushed. The stick only goes to 1, so this can't be above 0.95.")]
+    [SerializeField, Range(0.1f, 0.95f)] private float verticalThreshold = 0.5f;
+    [Tooltip("How far left / right the stick must be pushed. The stick only goes to 1, so this can't be above 0.95.")]
+    [SerializeField, Range(0.05f, 0.95f)] private float horizontalThreshold = 0.3f;
 
     [Header("Animator")]
     [SerializeField] private Animator animator;
@@ -117,8 +121,49 @@ public class PlayerAttackAnimation : MonoBehaviour
             facingRightLastFrame = movement.IsFacingRight;
     }
 
+    private void Start()
+    {
+        // One-time self check, so a silent script is easy to spot.
+        string missing = "";
+        if (animator == null) missing += "animator ";
+        if (movement == null) missing += "SceneTestMovement ";
+        if (body == null) missing += "Rigidbody2D ";
+        if (moveAction == null) missing += "Move action ";
+        if (attackAction == null) missing += "Attack action ";
+
+        if (missing.Length > 0)
+            Debug.LogError($"[Attack] Not working: missing {missing.Trim()}. Attack inputs will be ignored.", this);
+        else if (debugLogs)
+            Debug.Log($"[Attack] Ready. Player {playerID}, state prefix '{statePrefix}'.", this);
+    }
+
+    // Press F9 while the character is frozen to print what everything thinks is happening.
+    private void DumpState()
+    {
+        string anim = "no animator";
+
+        if (animator != null)
+        {
+            AnimatorStateInfo cur = animator.GetCurrentAnimatorStateInfo(0);
+            var clips = animator.GetCurrentAnimatorClipInfo(0);
+            string clip = clips.Length > 0 ? clips[0].clip.name : "none";
+
+            anim = $"clip='{clip}', normalizedTime={cur.normalizedTime:F2}, " +
+                   $"attackTag={cur.IsTag(attackTag)}, lockTag={cur.IsTag(lockTag)}, " +
+                   $"inTransition={animator.IsInTransition(0)}";
+        }
+
+        Debug.Log("[F9 STATE] movement: " + (movement != null ? movement.DebugStateReport() : "none") +
+                  $" | attack script: pending={attackPending}, tagLocked={tagLocked}, " +
+                  $"tagLockCancelled={tagLockCancelled}, lastAttack={CurrentAttack}" +
+                  " | animator: " + anim, this);
+    }
+
     private void Update()
     {
+        if (debugLogs && Keyboard.current != null && Keyboard.current.f9Key.wasPressedThisFrame)
+            DumpState();
+
         if (animator == null || movement == null || body == null ||
             moveAction == null || attackAction == null)
             return;
@@ -130,7 +175,8 @@ public class PlayerAttackAnimation : MonoBehaviour
 
         if (debugLogs && attackAction.WasPressedThisFrame())
             Debug.Log($"[Attack] Button pressed. pending={attackPending}, alreadyAttacking={IsAlreadyAttacking()}, " +
-                      $"grounded={IsGrounded()}, dir={heldDir}, heldTime={heldDirTime:F2}", this);
+                      $"grounded={IsGrounded()}, dir={heldDir}, heldTime={heldDirTime:F2}, " +
+                      $"stick=({move.x:F2}, {move.y:F2}), up needs y > {Mathf.Min(verticalThreshold, 0.95f):F2}", this);
 
         if (attackAction.WasPressedThisFrame() && !attackPending && !IsAlreadyAttacking())
         {
@@ -155,7 +201,8 @@ public class PlayerAttackAnimation : MonoBehaviour
             else if (pendingTimer >= lateDirectionWindow)
             {
                 // Neutral attack. Nothing to play yet (no neutral/jab state wired up).
-                if (debugLogs) Debug.Log("[Attack] No direction held, so no attack was chosen.", this);
+                if (debugLogs) Debug.Log($"[Attack] No direction held, so no attack was chosen. " +
+                                         $"(grounded={pendingGrounded}, stick=({move.x:F2}, {move.y:F2}))", this);
                 attackPending = false;
             }
         }
@@ -165,7 +212,7 @@ public class PlayerAttackAnimation : MonoBehaviour
 
     private void TrackHorizontalDirection(float x)
     {
-        int dir = Mathf.Abs(x) > horizontalThreshold ? (int)Mathf.Sign(x) : 0;
+        int dir = Mathf.Abs(x) > Mathf.Min(horizontalThreshold, 0.95f) ? (int)Mathf.Sign(x) : 0;
 
         if (dir != heldDir)
         {
@@ -180,8 +227,9 @@ public class PlayerAttackAnimation : MonoBehaviour
 
     private AttackType Resolve(Vector2 move, bool grounded, bool facingRight)
     {
-        bool up = move.y > verticalThreshold;
-        bool down = move.y < -verticalThreshold;
+        float vThreshold = Mathf.Min(verticalThreshold, 0.95f);
+        bool up = move.y > vThreshold;
+        bool down = move.y < -vThreshold;
 
         if (grounded)
         {
@@ -196,7 +244,13 @@ public class PlayerAttackAnimation : MonoBehaviour
             return dash ? AttackType.RDash : AttackType.RTilt;
         }
 
-        if (up) return facingRight ? AttackType.UAirR : AttackType.UAir;
+        if (up)
+        {
+            // Not holding left / right = stationary up air. Otherwise pick by facing.
+            if (heldDir == 0) return AttackType.UAirNeutral;
+
+            return facingRight ? AttackType.UAirR : AttackType.UAir;
+        }
         if (down) return facingRight ? AttackType.DAirR : AttackType.DAir;
         if (heldDir == 0) return AttackType.None;
 
@@ -225,7 +279,7 @@ public class PlayerAttackAnimation : MonoBehaviour
         {
             if (tagLocked)
             {
-                movement.EndDash();
+                movement.EndAttackLock();
                 if (debugLogs) Debug.Log("[TagLock] Unlocked. Player has control again.", this);
             }
 
@@ -239,7 +293,7 @@ public class PlayerAttackAnimation : MonoBehaviour
 
         if (!tagLocked)
         {
-            if (movement.IsDashing)
+            if (movement.IsAttackLocked)
                 return; // a script-driven attack (dash) already has control
 
             if (movement.BeginAttackLock())
@@ -250,7 +304,7 @@ public class PlayerAttackAnimation : MonoBehaviour
             return;
         }
 
-        if (!movement.IsDashing)
+        if (!movement.IsAttackLocked)
         {
             // ApplyHitstun ended the lock.
             tagLocked = false;
@@ -292,7 +346,7 @@ public class PlayerAttackAnimation : MonoBehaviour
     {
         string stateName = statePrefix + type;
 
-        bool locked = dir != 0 ? movement.BeginDash(dir) : movement.BeginAttackLock();
+        bool locked = dir != 0 ? movement.BeginAttackDash(dir) : movement.BeginAttackLock();
 
         if (!locked)
         {
@@ -305,7 +359,7 @@ public class PlayerAttackAnimation : MonoBehaviour
         float elapsed = 0f;
         bool enteredState = false;
 
-        while (movement.IsDashing) // becomes false if the player gets hit (ApplyHitstun)
+        while (movement.IsAttackLocked) // becomes false if the player gets hit (ApplyHitstun)
         {
             elapsed += Time.deltaTime;
 
@@ -352,30 +406,30 @@ public class PlayerAttackAnimation : MonoBehaviour
                 ? dashSpeedCurve.Evaluate(progress)
                 : 1f;
 
-            movement.SetDashVelocity(dir * speed * curve);
+            movement.SetAttackDashVelocity(dir * speed * curve);
             yield return null;
         }
 
         // End lag: glide is over, but the player stays locked so they can be punished.
-        // Skipped if the player was hit (IsDashing already false).
-        if (movement.IsDashing)
+        // Skipped if the player was hit (IsAttackLocked already false).
+        if (movement.IsAttackLocked)
         {
             if (debugLogs) Debug.Log($"[AttackLock] Animation finished after {elapsed:F2}s. Starting end lag ({endLag:F2}s).", this);
-            movement.SetDashVelocity(0f);
+            movement.SetAttackDashVelocity(0f);
 
             float lagTimer = 0f;
-            while (movement.IsDashing && lagTimer < endLag)
+            while (movement.IsAttackLocked && lagTimer < endLag)
             {
                 lagTimer += Time.deltaTime;
                 yield return null;
             }
         }
 
-        if (debugLogs) Debug.Log(movement.IsDashing
+        if (debugLogs) Debug.Log(movement.IsAttackLocked
             ? "[AttackLock] Finished. Player has control again."
             : "[AttackLock] Cancelled early (player was hit), so no end lag.", this);
 
-        movement.EndDash();
+        movement.EndAttackLock();
     }
 
     private void OnDisable()
@@ -385,7 +439,7 @@ public class PlayerAttackAnimation : MonoBehaviour
         tagLockCancelled = false;
 
         if (movement != null)
-            movement.EndDash();
+            movement.EndAttackLock();
     }
 
     private bool IsGrounded()
@@ -396,7 +450,7 @@ public class PlayerAttackAnimation : MonoBehaviour
 
     private bool IsAlreadyAttacking()
     {
-        if (movement.IsDashing)
+        if (movement.IsAttackLocked)
             return true;
 
         AnimatorStateInfo info = animator.GetCurrentAnimatorStateInfo(0);
