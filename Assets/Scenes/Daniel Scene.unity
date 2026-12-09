@@ -3744,12 +3744,32 @@ PrefabInstance:
       value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: jabDamage
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: upAirRange
+      value: 0.6
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
       propertyPath: upOffset.y
       value: 0.4
       objectReference: {fileID: 0}
     - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
       propertyPath: jabOffset.x
       value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: upAirDamage
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: backAirRange
+      value: 0.6
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: downAirRange
+      value: 0.6
       objectReference: {fileID: 0}
     - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
       propertyPath: downOffset.y
@@ -3760,8 +3780,16 @@ PrefabInstance:
       value: 0.5
       objectReference: {fileID: 0}
     - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: backAirDamage
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
       propertyPath: baseKnockback
       value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: downAirDamage
+      value: 10
       objectReference: {fileID: 0}
     - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
       propertyPath: downTiltRange
@@ -3769,6 +3797,26 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
       propertyPath: sideTiltRange
+      value: 0.6
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: upAirOffset.y
+      value: 0.9
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: downTiltDamage
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: backAirOffset.x
+      value: -0.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: downAirOffset.y
+      value: -0.7
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: forwardAirRange
       value: 0.6
       objectReference: {fileID: 0}
     - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
@@ -3788,6 +3836,10 @@ PrefabInstance:
       value: 0.5
       objectReference: {fileID: 0}
     - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: forwardAirDamage
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
       propertyPath: sideTiltOffset.x
       value: 0.5
       objectReference: {fileID: 0}
@@ -3804,6 +3856,14 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 3850723071920752708, guid: 0d4eb929973fcbc4fba594abfac56467, type: 3}
     - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: upTiltAngledRange
+      value: 0.6
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: forwardAirOffset.x
+      value: 0.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
       propertyPath: hitParticlesPrefab
       value: 
       objectReference: {fileID: 1581265503}
@@ -3812,12 +3872,24 @@ PrefabInstance:
       value: 0.5
       objectReference: {fileID: 0}
     - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: upTiltAngledDamage
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
       propertyPath: playerControlsAsset
       value: 
       objectReference: {fileID: -944628639613478452, guid: 59e2bcf51d91c504ea94970e087d14a0, type: 3}
     - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
       propertyPath: percentageMultiplier
       value: 0.16
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: upTiltAngledOffset.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: upTiltAngledOffset.y
+      value: 0.7
       objectReference: {fileID: 0}
     - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
       propertyPath: explosionEffectPrefab
@@ -6657,7 +6729,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 443a12eb947f1a44d84b2a5ac908c1fe, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAttackAnimation
-  playerControlsAsset: {fileID: 0}
+  playerControlsAsset: {fileID: -944628639613478452, guid: 59e2bcf51d91c504ea94970e087d14a0, type: 3}
   playerID: 2
   tiltWindow: 0.15
   lateDirectionWindow: 0.08
@@ -6688,6 +6760,8 @@ MonoBehaviour:
     m_RotationOrder: 4
   dashEndLag: 1
   maxDashTime: 1.5
+  upAirEndLag: 0.25
+  downAirEndLag: 0.3
   lockTag: LockMovement
   verticalThreshold: 0.95
   horizontalThreshold: 0.3
@@ -7019,6 +7093,26 @@ PrefabInstance:
       value: 0.5
       objectReference: {fileID: 0}
     - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: upAirDamage
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: backAirRange
+      value: 0.6
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: downAirRange
+      value: 0.6
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: backAirDamage
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: downAirDamage
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
       propertyPath: downTiltRange
       value: 0.6
       objectReference: {fileID: 0}
@@ -7027,12 +7121,28 @@ PrefabInstance:
       value: 0.6
       objectReference: {fileID: 0}
     - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: upAirOffset.y
+      value: 0.9
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
       propertyPath: downTiltDamage
-      value: 4
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
       propertyPath: sideTiltDamage
-      value: 5
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: backAirOffset.x
+      value: -0.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: downAirOffset.y
+      value: -0.9
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: forwardAirRange
+      value: 0.6
       objectReference: {fileID: 0}
     - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
       propertyPath: hitstopDuration
@@ -7043,6 +7153,10 @@ PrefabInstance:
       value: 0.5
       objectReference: {fileID: 0}
     - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: forwardAirDamage
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
       propertyPath: sideTiltOffset.x
       value: 0.5
       objectReference: {fileID: 0}
@@ -7051,12 +7165,32 @@ PrefabInstance:
       value: 0.005
       objectReference: {fileID: 0}
     - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: upTiltAngledRange
+      value: 0.6
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: forwardAirOffset.x
+      value: 0.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
       propertyPath: hitParticlesPrefab
       value: 
       objectReference: {fileID: 277879906}
     - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
       propertyPath: maxHitstopDuration
       value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: upTiltAngledDamage
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: upTiltAngledOffset.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+      propertyPath: upTiltAngledOffset.y
+      value: 0.7
       objectReference: {fileID: 0}
     - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
       propertyPath: explosionEffectPrefab
@@ -7254,6 +7388,8 @@ MonoBehaviour:
     m_RotationOrder: 4
   dashEndLag: 1
   maxDashTime: 1.5
+  upAirEndLag: 1
+  downAirEndLag: 1
   lockTag: LockMovement
   verticalThreshold: 0.95
   horizontalThreshold: 0.3

@@ -25,7 +25,7 @@ public class PlayerAttackAnimation : MonoBehaviour
         // Ground
         LTilt, RTilt, UTilt, UTiltL, UTiltR, DTilt, LDash, RDash,
         // Air (the L / R suffix = which way the character is FACING when the attack starts)
-        UAir, UAirR, UAirNeutral, DAir, DAirR, FAirL, FAirR, BAirL, BAirR
+        UAir, UAirR, UAirNeutral, DAir, DAirR, DAirNeutral, FAirL, FAirR, BAirL, BAirR
     }
 
     [Header("Input")]
@@ -47,6 +47,10 @@ public class PlayerAttackAnimation : MonoBehaviour
     [SerializeField, Min(0f)] private float dashEndLag = 1f;
     [Tooltip("Safety net: the player is always released after this many seconds, even if the animation never finishes or its state name is wrong.")]
     [SerializeField, Min(0.1f)] private float maxDashTime = 1.5f;
+
+    [Header("Air Attack Recovery")]
+    [SerializeField, Min(0f)] private float upAirEndLag = 0.25f;
+    [SerializeField, Min(0f)] private float downAirEndLag = 0.3f;
 
     [Header("Movement Lock")]
     [Tooltip("Any Animator state with this Tag locks the player in place while it plays (e.g. up tilt). Works no matter what started the state.")]
@@ -89,6 +93,9 @@ public class PlayerAttackAnimation : MonoBehaviour
     private float pendingTimer;
     private bool pendingGrounded;
     private bool pendingFacingRight;
+
+    private Coroutine airRecoveryRoutine;
+    private bool airRecoveryActive;
 
     private void Awake()
     {
@@ -258,7 +265,11 @@ public class PlayerAttackAnimation : MonoBehaviour
 
             return facingRight ? AttackType.UAirR : AttackType.UAir;
         }
-        if (down) return facingRight ? AttackType.DAirR : AttackType.DAir;
+        if (down)
+        {
+            if (heldDir == 0) return AttackType.DAirNeutral;
+            return facingRight ? AttackType.DAirR : AttackType.DAir;
+        }
         if (heldDir == 0) return AttackType.None;
 
         bool forward = (heldDir > 0) == facingRight;
@@ -351,6 +362,21 @@ public class PlayerAttackAnimation : MonoBehaviour
             StartCoroutine(LockedAttackRoutine(type, -1, dashSpeed, dashEndLag));
         else if (type == AttackType.RDash)
             StartCoroutine(LockedAttackRoutine(type, 1, dashSpeed, dashEndLag));
+        else if (type == AttackType.UAir ||
+                 type == AttackType.UAirR ||
+                 type == AttackType.UAirNeutral ||
+                 type == AttackType.DAir ||
+                 type == AttackType.DAirR ||
+                 type == AttackType.DAirNeutral)
+        {
+            float endLag = type == AttackType.UAir ||
+                           type == AttackType.UAirR ||
+                           type == AttackType.UAirNeutral
+                ? upAirEndLag
+                : downAirEndLag;
+
+            airRecoveryRoutine = StartCoroutine(AirAttackRecoveryRoutine(type, endLag));
+        }
     }
 
     /// <summary>
@@ -448,6 +474,41 @@ public class PlayerAttackAnimation : MonoBehaviour
         movement.EndAttackLock();
     }
 
+    private IEnumerator AirAttackRecoveryRoutine(AttackType type, float endLag)
+    {
+        airRecoveryActive = true;
+
+        string stateName = statePrefix + type;
+        bool enteredState = false;
+        float elapsed = 0f;
+
+        while (elapsed < maxDashTime)
+        {
+            AnimatorStateInfo current = animator.GetCurrentAnimatorStateInfo(0);
+            bool inCurrent = current.IsName(stateName);
+            bool inNext = animator.IsInTransition(0) &&
+                          animator.GetNextAnimatorStateInfo(0).IsName(stateName);
+
+            if (inCurrent || inNext)
+                enteredState = true;
+
+            if (inCurrent && current.normalizedTime >= 1f)
+                break;
+
+            if (enteredState && !inCurrent && !inNext)
+                break;
+
+            elapsed += Time.deltaTime;
+            yield return null;
+        }
+
+        if (endLag > 0f)
+            yield return new WaitForSeconds(endLag);
+
+        airRecoveryActive = false;
+        airRecoveryRoutine = null;
+    }
+
     private void OnDisable()
     {
         attackPending = false;
@@ -466,7 +527,7 @@ public class PlayerAttackAnimation : MonoBehaviour
 
     private bool IsAlreadyAttacking()
     {
-        if (movement.IsAttackLocked)
+        if (movement.IsAttackLocked || airRecoveryActive)
             return true;
 
         AnimatorStateInfo info = animator.GetCurrentAnimatorStateInfo(0);
