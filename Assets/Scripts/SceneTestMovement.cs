@@ -94,7 +94,7 @@ public class SceneTestMovement : MonoBehaviour
     public bool IsCrouching => isCrouching;
 
     // ---- Dash attack (driven by PlayerAttackAnimation) ----
-    private bool isDashing = false;
+    
     private float dashVelocityX = 0f;
     public bool IsDashing => isDashing;
 
