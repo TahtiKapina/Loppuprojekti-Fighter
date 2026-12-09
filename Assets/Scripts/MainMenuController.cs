@@ -1,6 +1,8 @@
+using System.Collections;
 using UnityEngine;
-using UnityEngine.UI;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 public class MainMenuController : MonoBehaviour
 {
@@ -9,6 +11,13 @@ public class MainMenuController : MonoBehaviour
     public GameObject settingsPanel;
     public GameObject creditsPanel;
 
+    [Header("Controller First Selected")]
+    public GameObject firstMainMenuButton;
+    public GameObject firstSettingsSelectable;
+    public GameObject firstCreditsSelectable;
+    public GameObject returnFromSettingsButton;
+    public GameObject returnFromCreditsButton;
+
     [Header("Settings")]
     public Slider volumeSlider;
 
@@ -16,14 +25,13 @@ public class MainMenuController : MonoBehaviour
     public string gameSceneName = "GameScene";
 
     void Start()
-    {
-        ShowMainMenu();
-
+    {   
         if (volumeSlider != null)
         {
             volumeSlider.value = AudioListener.volume;
             volumeSlider.onValueChanged.AddListener(SetVolume);
         }
+        ShowMainMenu(firstMainMenuButton);
     }
 
     public void PlayGame()
@@ -36,6 +44,8 @@ public class MainMenuController : MonoBehaviour
         mainMenuPanel.SetActive(false);
         settingsPanel.SetActive(true);
         creditsPanel.SetActive(false);
+
+        SelectUIObject(firstSettingsSelectable);
     }
 
     public void OpenCredits()
@@ -43,11 +53,27 @@ public class MainMenuController : MonoBehaviour
         mainMenuPanel.SetActive(false);
         settingsPanel.SetActive(false);
         creditsPanel.SetActive(true);
+
+        SelectUIObject(firstCreditsSelectable);
     }
 
     public void BackToMainMenu()
     {
-        ShowMainMenu();
+        bool wasInSettings = settingsPanel != null && settingsPanel.activeSelf;
+        bool wasInCredits = creditsPanel != null && creditsPanel.activeSelf;
+
+        if (wasInSettings && returnFromSettingsButton != null)
+        {
+            ShowMainMenu(returnFromSettingsButton);
+        }
+        else if (wasInCredits && returnFromCreditsButton != null)
+        {
+            ShowMainMenu(returnFromCreditsButton);
+        }
+        else
+        {
+            ShowMainMenu(firstMainMenuButton);
+        }
     }
 
     public void SetVolume(float volume)
@@ -64,10 +90,28 @@ public class MainMenuController : MonoBehaviour
 #endif
     }
 
-    void ShowMainMenu()
+    void ShowMainMenu(GameObject targetToSelect)
     {
         mainMenuPanel.SetActive(true);
         settingsPanel.SetActive(false);
         creditsPanel.SetActive(false);
+
+        SelectUIObject(targetToSelect);
     }
+
+    private void SelectUIObject(GameObject target)
+    {
+        if (EventSystem.current == null || target == null) return;
+        StartCoroutine(SelectNextFrame(target));
+    }
+
+    private IEnumerator SelectNextFrame(GameObject target)
+    {
+        yield return null;
+        if (EventSystem.current != null && target != null && target.activeInHierarchy)
+        {
+            EventSystem.current.SetSelectedGameObject(null);
+            EventSystem.current.SetSelectedGameObject(target);
+        }
+    }   
 }

@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 public class UIManager : MonoBehaviour
@@ -26,6 +27,11 @@ public class UIManager : MonoBehaviour
     [SerializeField] private Color highDamageColor = new Color(1f, 0.5f, 0.1f);   // 100% - 149%
     [SerializeField] private Color criticalDamageColor = new Color(1f, 0.15f, 0.15f); // 150%+
     [SerializeField] private float maxColorPercent = 180f;
+
+    [Header("Controller Selection")]
+    [SerializeField] private GameObject endGameButtonsPanel;
+    [SerializeField] private GameObject firstEndGameButton;
+    [SerializeField] private GameObject firstPauseButton;
 
     void Update()
     {
@@ -80,31 +86,58 @@ public class UIManager : MonoBehaviour
         {
             WinnerText.SetActive(true);
             WinnerText.GetComponent<TextMeshProUGUI>().text = "Player 2 Wins!";
-            Debug.Log("Player 2 Wins!");
+            ShowEndGameSelection();
         }
         else if (player2Stats.GetStocks() <= 0 && WinnerText.activeSelf == false)
         {
             WinnerText.SetActive(true);
             WinnerText.GetComponent<TextMeshProUGUI>().text = "Player 1 Wins!";
-            Debug.Log("Player 1 Wins!");
+            ShowEndGameSelection();
         }
+    }
+
+    private void ShowEndGameSelection()
+    {
+        if (endGameButtonsPanel != null)
+            endGameButtonsPanel.SetActive(true);
+
+        Time.timeScale = 0f;
+        MenuSelectionIndicator.UISelectionHelper.SelectFirstButton(firstEndGameButton);
     }
 
     private void PauseMenu()
     {
-        if((Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton7)) && !Pausemenu.activeSelf)
-        {
-            Pausemenu.SetActive(true);
+        if (Pausemenu == null) return;
 
-            Time.timeScale = 0f;
+        bool pausePressed = WasPauseButtonPressed();
+        if (!pausePressed) return;
+
+        bool nextState = !Pausemenu.activeSelf;
+        Pausemenu.SetActive(nextState);
+        Time.timeScale = nextState ? 0f : 1f;
+
+        if (nextState)
+            StartCoroutine(SelectButtonNextFrame(firstPauseButton));
+    }
+
+    private System.Collections.IEnumerator SelectButtonNextFrame(GameObject target)
+    {
+        yield return null;
+        MenuSelectionIndicator.UISelectionHelper.SelectFirstButton(target);
+    }
+
+    private bool WasPauseButtonPressed()
+    {
+        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            return true;
+
+        foreach (var gamepad in Gamepad.all)
+        {
+            if (gamepad != null && gamepad.startButton.wasPressedThisFrame)
+                return true;
         }
 
-        else if ((Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton7)) && Pausemenu.activeSelf)
-        {
-            Pausemenu.SetActive(false);
-
-            Time.timeScale = 1f;
-        }
+        return false;
     }
 
     public void Continue()
@@ -122,5 +155,7 @@ public class UIManager : MonoBehaviour
     public void MainMenu()
     {
         SceneManager.LoadScene("main menu");
+
+        Time.timeScale = 1f;
     }
 }
