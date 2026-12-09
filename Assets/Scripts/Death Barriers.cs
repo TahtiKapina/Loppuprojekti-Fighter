@@ -4,12 +4,15 @@ using UnityEngine.SceneManagement;
 public class DeathBarriers : MonoBehaviour
 {
     public GameObject restartButton;
+    public GameObject mainMenuButton;
+    public string mainMenuSceneName = "MainMenu";
 
     private bool gameOverTriggered = false;
 
     private void Start()
     {
         restartButton.SetActive(false);
+        mainMenuButton.SetActive(false);
     }
 
     private void OnTriggerEnter2D(Collider2D collision)
@@ -29,8 +32,8 @@ public class DeathBarriers : MonoBehaviour
 
                 Debug.Log("GAME OVER!");
 
-               
                 restartButton.SetActive(true);
+                mainMenuButton.SetActive(true);
             }
         }
     }
@@ -38,5 +41,10 @@ public class DeathBarriers : MonoBehaviour
     public void RestartGame()
     {
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+
+    public void GoToMainMenu()
+    {
+        SceneManager.LoadScene(mainMenuSceneName);
     }
 }

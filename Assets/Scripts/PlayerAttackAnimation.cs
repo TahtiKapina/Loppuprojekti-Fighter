@@ -23,7 +23,7 @@ public class PlayerAttackAnimation : MonoBehaviour
     {
         None,
         // Ground
-        LTilt, RTilt, UTilt, DTilt, LDash, RDash,
+        LTilt, RTilt, UTilt, UTiltL, UTiltR, DTilt, LDash, RDash,
         // Air (the L / R suffix = which way the character is FACING when the attack starts)
         UAir, UAirR, UAirNeutral, DAir, DAirR, FAirL, FAirR, BAirL, BAirR
     }
@@ -233,7 +233,14 @@ public class PlayerAttackAnimation : MonoBehaviour
 
         if (grounded)
         {
-            if (up) return AttackType.UTilt;
+            if (up)
+            {
+                // Up + a direction = up tilt angled that way. Up alone = plain up tilt.
+                if (heldDir < 0) return AttackType.UTiltL;
+                if (heldDir > 0) return AttackType.UTiltR;
+                return AttackType.UTilt;
+            }
+
             if (down) return AttackType.DTilt;
             if (heldDir == 0) return AttackType.None;
 
@@ -318,6 +325,15 @@ public class PlayerAttackAnimation : MonoBehaviour
         if (debugLogs) Debug.Log($"[Attack] Playing state '{statePrefix}{type}'", this);
 
         string stateName = statePrefix + type;
+
+        // Angled up tilts fall back to the plain up tilt animation until their own states exist.
+        if ((type == AttackType.UTiltL || type == AttackType.UTiltR) &&
+            !animator.HasState(0, Animator.StringToHash(stateName)))
+        {
+            stateName = statePrefix + AttackType.UTilt;
+        }
+
+        if (debugLogs) Debug.Log($"[Attack] Playing state '{stateName}' ({type})", this);
 
         if (!animator.HasState(0, Animator.StringToHash(stateName)))
         {

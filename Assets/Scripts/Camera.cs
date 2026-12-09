@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 public class DynamicCamera : MonoBehaviour
@@ -31,15 +30,45 @@ public class DynamicCamera : MonoBehaviour
         if (player1 == null || player2 == null)
             return;
 
-        // Find the midpoint between players
-        Vector3 midpoint = (player1.position + player2.position) / 2f;
+        PlayerDamage player1Damage = player1.GetComponent<PlayerDamage>();
+        PlayerDamage player2Damage = player2.GetComponent<PlayerDamage>();
 
-        // Move camera towards midpoint
-        Vector3 targetPosition = new Vector3(
-            midpoint.x,
-            midpoint.y + cameraHeight,
-            transform.position.z
-        );
+        bool player1Lost = player1Damage != null && player1Damage.GetStocks() <= 0;
+        bool player2Lost = player2Damage != null && player2Damage.GetStocks() <= 0;
+
+        Vector3 targetPosition;
+        float targetZoom;
+
+        if (player1Lost || player2Lost)
+        {
+            Transform winner = player1Lost ? player2 : player1;
+
+            targetPosition = new Vector3(
+                winner.position.x,
+                winner.position.y + cameraHeight,
+                transform.position.z
+            );
+
+            targetZoom = minZoom;
+        }
+        else
+        {
+            Vector3 midpoint = (player1.position + player2.position) / 2f;
+
+            targetPosition = new Vector3(
+                midpoint.x,
+                midpoint.y + cameraHeight,
+                transform.position.z
+            );
+
+            float distance = Vector2.Distance(player1.position, player2.position);
+
+            targetZoom = Mathf.Clamp(
+                minZoom + distance / zoomLimiter,
+                minZoom,
+                maxZoom
+            );
+        }
 
         transform.position = Vector3.Lerp(
             transform.position,
@@ -47,20 +76,6 @@ public class DynamicCamera : MonoBehaviour
             moveSpeed * Time.deltaTime
         );
 
-        // Calculate distance between players
-        float distance = Vector2.Distance(
-            player1.position,
-            player2.position
-        );
-
-        // Calculate target zoom
-        float targetZoom = Mathf.Clamp(
-            minZoom + distance / zoomLimiter,
-            minZoom,
-            maxZoom
-        );
-
-        // Smoothly change camera zoom
         cam.orthographicSize = Mathf.Lerp(
             cam.orthographicSize,
             targetZoom,

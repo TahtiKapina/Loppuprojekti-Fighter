@@ -77,8 +77,49 @@ public class PlayerDamage : MonoBehaviour
     [Tooltip("Seconds from the tilt starting until the hitbox appears (match the animation's wind-up).")]
     [SerializeField, Min(0f)] private float sideTiltHitDelay = 0.08f;
 
+    [Header("Up Tilt Angled (ground, up + direction)")]
+    [Tooltip("Damage of the angled up tilt.")]
+    [SerializeField] private float upTiltAngledDamage = 8f;
+    [Tooltip("Radius of the angled up tilt hitbox.")]
+    [SerializeField] private float upTiltAngledRange = 0.9f;
+    [Tooltip("Where the hitbox sits: X = in the direction held, Y = above the player.")]
+    [SerializeField] private Vector2 upTiltAngledOffset = new Vector2(0.8f, 1.1f);
+    [Tooltip("How much the hit launches upward (0 = sideways, 1 = 45 degrees).")]
+    [SerializeField, Min(0f)] private float upTiltAngledUpwardBias = 1f;
+    [Tooltip("Seconds from the tilt starting until the hitbox appears.")]
+    [SerializeField, Min(0f)] private float upTiltAngledHitDelay = 0.08f;
+
+    [Header("Up Air")]
+    [SerializeField] private float upAirDamage = 8f;
+    [SerializeField] private float upAirRange = 0.9f;
+    [SerializeField] private Vector2 upAirOffset = new Vector2(0f, 1f);
+    [SerializeField] private float upAirUpwardBias = 0.7f;
+    [SerializeField, Min(0f)] private float upAirHitDelay = 0.08f;
+
+    [Header("Down Air")]
+    [SerializeField] private float downAirDamage = 8f;
+    [SerializeField] private float downAirRange = 0.9f;
+    [SerializeField] private Vector2 downAirOffset = new Vector2(0f, -1f);
+    [SerializeField] private float downAirUpwardBias = -0.5f;
+    [SerializeField, Min(0f)] private float downAirHitDelay = 0.08f;
+
+    [Header("Forward Air")]
+    [SerializeField] private float forwardAirDamage = 8f;
+    [SerializeField] private float forwardAirRange = 0.9f;
+    [SerializeField] private Vector2 forwardAirOffset = new Vector2(1f, 0f);
+    [SerializeField] private float forwardAirUpwardBias = 0.3f;
+    [SerializeField, Min(0f)] private float forwardAirHitDelay = 0.08f;
+
+    [Header("Back Air")]
+    [SerializeField] private float backAirDamage = 10f;
+    [SerializeField] private float backAirRange = 0.9f;
+    [SerializeField] private Vector2 backAirOffset = new Vector2(1f, 0f);
+    [SerializeField] private float backAirUpwardBias = 0.3f;
+    [SerializeField, Min(0f)] private float backAirHitDelay = 0.08f;
+
     private Coroutine sideTiltRoutine;
     private PlayerAttackAnimation attackScript;
+    private Coroutine airAttackRoutine;
 
     private Rigidbody2D rb;
     private SceneTestMovement movementScript;
@@ -118,10 +159,63 @@ public class PlayerDamage : MonoBehaviour
                 sideTiltRoutine = StartCoroutine(SideTiltRoutine(1f));
                 break;
 
+            case PlayerAttackAnimation.AttackType.UTiltL:
+                sideTiltRoutine = StartCoroutine(AngledUpTiltRoutine(-1f));
+                break;
+
+            case PlayerAttackAnimation.AttackType.UTiltR:
+                sideTiltRoutine = StartCoroutine(AngledUpTiltRoutine(1f));
+                break;
+
             case PlayerAttackAnimation.AttackType.LDash:
             case PlayerAttackAnimation.AttackType.RDash:
                 // Dash attack keeps the generic hit for now. The attack script already plays its animation.
                 PerformAttack();
+                break;
+
+            case PlayerAttackAnimation.AttackType.UAir:
+                airAttackRoutine = StartCoroutine(AirAttackRoutine(
+                    upAirDamage, upAirRange, upAirOffset, upAirHitDelay, upAirUpwardBias, -1f));
+                break;
+
+            case PlayerAttackAnimation.AttackType.UAirR:
+                airAttackRoutine = StartCoroutine(AirAttackRoutine(
+                    upAirDamage, upAirRange, upAirOffset, upAirHitDelay, upAirUpwardBias, 1f));
+                break;
+
+            case PlayerAttackAnimation.AttackType.UAirNeutral:
+                airAttackRoutine = StartCoroutine(AirAttackRoutine(
+                    upAirDamage, upAirRange, upAirOffset, upAirHitDelay, upAirUpwardBias, 0f));
+                break;
+
+            case PlayerAttackAnimation.AttackType.DAir:
+                airAttackRoutine = StartCoroutine(AirAttackRoutine(
+                    downAirDamage, downAirRange, downAirOffset, downAirHitDelay, downAirUpwardBias, -1f));
+                break;
+
+            case PlayerAttackAnimation.AttackType.DAirR:
+                airAttackRoutine = StartCoroutine(AirAttackRoutine(
+                    downAirDamage, downAirRange, downAirOffset, downAirHitDelay, downAirUpwardBias, 1f));
+                break;
+
+            case PlayerAttackAnimation.AttackType.FAirL:
+                airAttackRoutine = StartCoroutine(AirAttackRoutine(
+                    forwardAirDamage, forwardAirRange, forwardAirOffset, forwardAirHitDelay, forwardAirUpwardBias, -1f));
+                break;
+
+            case PlayerAttackAnimation.AttackType.FAirR:
+                airAttackRoutine = StartCoroutine(AirAttackRoutine(
+                    forwardAirDamage, forwardAirRange, forwardAirOffset, forwardAirHitDelay, forwardAirUpwardBias, 1f));
+                break;
+
+            case PlayerAttackAnimation.AttackType.BAirL:
+                airAttackRoutine = StartCoroutine(AirAttackRoutine(
+                    backAirDamage, backAirRange, backAirOffset, backAirHitDelay, backAirUpwardBias, 1f));
+                break;
+
+            case PlayerAttackAnimation.AttackType.BAirR:
+                airAttackRoutine = StartCoroutine(AirAttackRoutine(
+                    backAirDamage, backAirRange, backAirOffset, backAirHitDelay, backAirUpwardBias, -1f));
                 break;
         }
     }
@@ -263,9 +357,28 @@ public class PlayerDamage : MonoBehaviour
             return false;
 
         bool grounded = movementScript.IsGrounded && rb.linearVelocity.y <= 0.1f;
-        Vector2 input = moveAction.ReadValue<Vector2>();
 
-        return grounded && Mathf.Abs(input.x) > 0.3f && Mathf.Abs(input.y) <= 0.5f;
+        // The attack animation script selects and reports aerial attacks.
+        if (!grounded)
+            return true;
+
+        Vector2 input = moveAction.ReadValue<Vector2>();
+        return Mathf.Abs(input.x) > 0.3f;
+    }
+
+    // Angled up tilt: one hitbox up and to the side, launching up and away.
+    private IEnumerator AngledUpTiltRoutine(float side)
+    {
+        if (upTiltAngledHitDelay > 0f)
+            yield return new WaitForSeconds(upTiltAngledHitDelay);
+
+        Vector2 hitPos = (Vector2)transform.position
+                         + new Vector2(side * Mathf.Abs(upTiltAngledOffset.x), upTiltAngledOffset.y);
+
+        Debug.Log($"Player {playerID} angled up tilt ({(side < 0 ? "left" : "right")})");
+        DealHitsAt(hitPos, upTiltAngledRange, upTiltAngledDamage, side, null, upTiltAngledUpwardBias);
+
+        sideTiltRoutine = null;
     }
 
     // Side tilt: one hitbox in front of the player, in the direction of the tilt.
@@ -400,7 +513,7 @@ public class PlayerDamage : MonoBehaviour
     }
 
     // Damages every other player inside the circle, launching them sideways away from this player.
-    private void DealHitsAt(Vector2 position, float radius, float damage, float fallbackSide, HashSet<PlayerDamage> alreadyHit = null)
+    private void DealHitsAt(Vector2 position, float radius, float damage, float fallbackSide, HashSet<PlayerDamage> alreadyHit = null, float upwardBias = 0.3f)
     {
         Collider2D[] hitPlayers = Physics2D.OverlapCircleAll(position, radius, playerLayer);
 
@@ -415,7 +528,7 @@ public class PlayerDamage : MonoBehaviour
             float dx = hit.transform.position.x - transform.position.x;
             float dirX = Mathf.Abs(dx) > 0.01f ? Mathf.Sign(dx) : fallbackSide;
 
-            enemyDamage.TakeDamage(damage, new Vector2(dirX, 0.3f));
+            enemyDamage.TakeDamage(damage, new Vector2(dirX, upwardBias));
             Debug.Log($"{gameObject.name} hit {hit.gameObject.name}!");
         }
     }
@@ -463,6 +576,7 @@ public class PlayerDamage : MonoBehaviour
         SpawnHitEffect();
 
         CancelAttackRoutines();
+        // Add damage %
         currentPercentage += damageAmount;
 
         float calculatedForce = baseKnockback + (currentPercentage * percentageMultiplier);
@@ -525,6 +639,12 @@ public class PlayerDamage : MonoBehaviour
         Vector2 drawPos = attackPoint != null ? (Vector2)attackPoint.position : (Vector2)transform.position;
         Gizmos.color = Color.yellow;
         Gizmos.DrawWireSphere(drawPos, attackRange);
+
+        // Angled up tilt hitboxes (orange): up and to each side.
+        Gizmos.color = new Color(1f, 0.5f, 0f);
+        Vector3 upTiltCenter = transform.position;
+        Gizmos.DrawWireSphere(upTiltCenter + new Vector3(Mathf.Abs(upTiltAngledOffset.x), upTiltAngledOffset.y, 0f), upTiltAngledRange);
+        Gizmos.DrawWireSphere(upTiltCenter + new Vector3(-Mathf.Abs(upTiltAngledOffset.x), upTiltAngledOffset.y, 0f), upTiltAngledRange);
 
         // Side tilt hitboxes (magenta): in front of the player, both directions shown.
         Gizmos.color = Color.magenta;
@@ -590,5 +710,23 @@ public class PlayerDamage : MonoBehaviour
             effectAnimator.SetTrigger(explosionTrigger);
 
         Destroy(effect, explosionEffectLifetime);
+    }
+
+    private IEnumerator AirAttackRoutine(
+        float damage,
+        float range,
+        Vector2 offset,
+        float hitDelay,
+        float upwardBias,
+        float side)
+    {
+        if (hitDelay > 0f)
+            yield return new WaitForSeconds(hitDelay);
+
+        Vector2 hitPos = (Vector2)transform.position
+                         + new Vector2(Mathf.Abs(offset.x) * side, offset.y);
+
+        DealHitsAt(hitPos, range, damage, side, null, upwardBias);
+        airAttackRoutine = null;
     }
 }
