@@ -137,6 +137,12 @@ public class SceneTestMovement : MonoBehaviour
     public bool IsPreparingToJump => isPreparingToJump;
     public float PendingJumpDirection => pendingJumpDirection;
 
+    [Header("Crouch Hitbox")]
+    [SerializeField] private Vector2 crouchHitboxOffset = new Vector2(0f, -0.2f);
+
+    private Collider2D playerCollider;
+    private Vector2 standingColliderOffset;
+
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
@@ -204,6 +210,10 @@ public class SceneTestMovement : MonoBehaviour
         {
             Debug.LogError("Player Controls Asset is not assigned on " + gameObject.name);
         }
+
+        playerCollider = GetComponent<Collider2D>();
+        if (playerCollider != null)
+            standingColliderOffset = playerCollider.offset;
     }
 
     private void Update()
@@ -351,8 +361,8 @@ public class SceneTestMovement : MonoBehaviour
         // Crouch: holding down while grounded and not mid-jump
         isCrouching = isGrounded
                       && isDownPressed
-                      && !isPreparingToJump
-                      && !waitingForAirborne;
+                      && !isLedgeGrabbed
+                      && !isAttackLocked;
 
         // Ground-only double-tap dash
         int currentTapDirection = 0;
@@ -886,5 +896,16 @@ public class SceneTestMovement : MonoBehaviour
         waitingForAirborneTimer = 0f;
         pendingJumpDirection = 0f;
         JumpPressed = false;
+    }
+
+    private void SetCrouching(bool crouching)
+    {
+        isCrouching = crouching;
+
+        if (playerCollider != null)
+        {
+            playerCollider.offset = standingColliderOffset +
+                (crouching ? crouchHitboxOffset : Vector2.zero);
+        }
     }
 }
