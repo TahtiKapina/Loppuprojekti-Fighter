@@ -446,7 +446,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 39, y: 371}
+  m_AnchoredPosition: {x: -0.000061035, y: 130}
   m_SizeDelta: {x: 731.2, y: 109.7673}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &66696642
@@ -707,14 +707,14 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 70
-  m_fontSizeBase: 70
+  m_fontSize: 500
+  m_fontSizeBase: 500
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
   m_fontSizeMax: 72
   m_fontStyle: 0
-  m_HorizontalAlignment: 1
+  m_HorizontalAlignment: 2
   m_VerticalAlignment: 256
   m_textAlignment: 65535
   m_characterSpacing: 0
@@ -746,7 +746,7 @@ MonoBehaviour:
   m_VertexBufferAutoSizeReduction: 0
   m_useMaxVisibleDescender: 1
   m_pageToDisplay: 1
-  m_margin: {x: -25.942627, y: 0, z: 59.66809, w: -75.2341}
+  m_margin: {x: 4.897888, y: 0, z: 4.1552734, w: -1.2167511}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
   m_hasFontAssetChanged: 0
@@ -776,8 +776,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 71, y: 135}
-  m_SizeDelta: {x: 200, y: 50}
+  m_AnchoredPosition: {x: 0, y: -47.181}
+  m_SizeDelta: {x: 517.6577, y: 444.7592}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &321237590
 GameObject:
@@ -1651,6 +1651,16 @@ Tilemap:
       dummyAlignment: 0
       m_AllTileFlags: 1073741825
   - first: {x: -5, y: 1, z: 0}
+    second:
+      serializedVersion: 2
+      m_TileIndex: 15
+      m_TileSpriteIndex: 15
+      m_TileMatrixIndex: 0
+      m_TileColorIndex: 0
+      m_TileObjectToInstantiateIndex: 65535
+      dummyAlignment: 0
+      m_AllTileFlags: 1073741825
+  - first: {x: -4, y: 1, z: 0}
     second:
       serializedVersion: 2
       m_TileIndex: 19
@@ -2852,7 +2862,7 @@ Tilemap:
     m_Data: {fileID: 11400000, guid: aa103e0a7445a9d4cab0b5bb66a3d08e, type: 2}
   - m_RefCount: 3
     m_Data: {fileID: 11400000, guid: 4ad9177996cf8f14fb6cc8ffcba4de84, type: 2}
-  - m_RefCount: 2
+  - m_RefCount: 3
     m_Data: {fileID: 11400000, guid: 0bb27500ad32e344487fe5bfc41da585, type: 2}
   - m_RefCount: 2
     m_Data: {fileID: 11400000, guid: 303cae5ecbef3d14399dbe3e370f76ee, type: 2}
@@ -2893,7 +2903,7 @@ Tilemap:
     m_Data: {fileID: 5247816500109422983, guid: 599b676ce78df184698f830f88be83dd, type: 3}
   - m_RefCount: 3
     m_Data: {fileID: 1932168913, guid: 599b676ce78df184698f830f88be83dd, type: 3}
-  - m_RefCount: 2
+  - m_RefCount: 3
     m_Data: {fileID: -1047865535, guid: 599b676ce78df184698f830f88be83dd, type: 3}
   - m_RefCount: 2
     m_Data: {fileID: 497533418, guid: 599b676ce78df184698f830f88be83dd, type: 3}
@@ -2904,7 +2914,7 @@ Tilemap:
   - m_RefCount: 3
     m_Data: {fileID: 24949338, guid: 599b676ce78df184698f830f88be83dd, type: 3}
   m_TileMatrixArray:
-  - m_RefCount: 134
+  - m_RefCount: 135
     m_Data:
       e00: 1
       e01: 0
@@ -2923,7 +2933,7 @@ Tilemap:
       e32: 0
       e33: 1
   m_TileColorArray:
-  - m_RefCount: 134
+  - m_RefCount: 135
     m_Data: {r: 1, g: 1, b: 1, a: 1}
   m_TileObjectToInstantiateArray:
   - m_RefCount: 15
@@ -3028,13 +3038,13 @@ CompositeCollider2D:
         Y: 30000000
       - X: -80000000
         Y: 30000000
-    - - X: -40000000
+    - - X: -30000000
         Y: 20000000
       - X: -60000000
         Y: 20000000
       - X: -60000000
         Y: 10000000
-      - X: -40000000
+      - X: -30000000
         Y: 10000000
     - - X: 50000000
         Y: -10000000
@@ -3080,8 +3090,8 @@ CompositeCollider2D:
       - {x: -8.00003, y: 4}
       - {x: -14, y: 3.999971}
       - {x: -13.999971, y: 3}
-    - - {x: -4.000029, y: 1}
-      - {x: -4.000029, y: 2}
+    - - {x: -3.0000293, y: 1}
+      - {x: -3.0000293, y: 2}
       - {x: -6, y: 1.9999708}
       - {x: -5.999971, y: 1}
     - - {x: 4.999971, y: -2}
@@ -3325,7 +3335,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &758666380
 RectTransform:
   m_ObjectHideFlags: 0
@@ -3851,7 +3861,7 @@ PrefabInstance:
     - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
       propertyPath: attackPoint
       value: 
-      objectReference: {fileID: 2122563773}
+      objectReference: {fileID: 1717124476}
     - target: {fileID: 924124048138817362, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
       propertyPath: attackRange
       value: 0.5
@@ -5656,6 +5666,11 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: -194}
   m_SizeDelta: {x: 338.9718, y: 151.1207}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!4 &1717124476 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1509621666774349871, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
+  m_PrefabInstance: {fileID: 1036765574}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1746949385
 GameObject:
   m_ObjectHideFlags: 0
@@ -6860,17 +6875,17 @@ MonoBehaviour:
     m_Curve:
     - serializedVersion: 3
       time: 0
-      value: 1
-      inSlope: 0
-      outSlope: -1
+      value: 0
+      inSlope: 2
+      outSlope: 2
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
       time: 1
-      value: 0
-      inSlope: -1
+      value: 1
+      inSlope: 0
       outSlope: 0
       tangentMode: 0
       weightedMode: 0
@@ -7120,11 +7135,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2117417823}
   m_CullTransparentMesh: 1
---- !u!4 &2122563773 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 1509621666774349871, guid: a5e25bbbe7112da46a0ccdd3f3c8a561, type: 3}
-  m_PrefabInstance: {fileID: 1536765229921405878}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1121686353801342258
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -7518,7 +7528,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1536765229921405879}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 443a12eb947f1a44d84b2a5ac908c1fe, type: 3}
   m_Name: 
@@ -7533,17 +7543,17 @@ MonoBehaviour:
     m_Curve:
     - serializedVersion: 3
       time: 0
-      value: 1
-      inSlope: 0
-      outSlope: -1
+      value: 0
+      inSlope: 2
+      outSlope: 2
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
       time: 1
-      value: 0
-      inSlope: -1
+      value: 1
+      inSlope: 0
       outSlope: 0
       tangentMode: 0
       weightedMode: 0
@@ -7554,8 +7564,8 @@ MonoBehaviour:
     m_RotationOrder: 4
   dashEndLag: 0.55
   maxDashTime: 1.5
-  upAirEndLag: 1
-  downAirEndLag: 1
+  upAirEndLag: 0.25
+  downAirEndLag: 0.3
   lockTag: LockMovement
   verticalThreshold: 0.95
   horizontalThreshold: 0.3

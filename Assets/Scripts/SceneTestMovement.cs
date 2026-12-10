@@ -45,7 +45,7 @@ public class SceneTestMovement : MonoBehaviour
     [SerializeField] private float climbUpSpeed = 10f;
     [SerializeField] private float climbDurationUp = 0.15f;
     [SerializeField] private float climbDurationForward = 0.15f;
-    [SerializeField] private Vector2 ledgeSnapOffset = new Vector2(0.5f, -0.2f);
+    [SerializeField] private Vector2 ledgeSnapOffset = new Vector2(0.65f, -0.35f);
 
     [Header("Fixed Fall & Jump Speed")]
     [SerializeField] private float jumpRiseSpeed = 9f;
@@ -306,17 +306,19 @@ public class SceneTestMovement : MonoBehaviour
             {
                 rb.linearVelocity = Vector2.zero;
 
-                Vector2 currentMoveInput = moveAction != null ? moveAction.ReadValue<Vector2>() : Vector2.zero;
-                float vertical = currentMoveInput.y;
+                bool jumpPressed = jumpAction != null && jumpAction.WasPressedThisFrame();
 
-                if (vertical > 0.5f || (jumpAction != null && jumpAction.WasPressedThisFrame()))
+                if (jumpPressed)
                 {
+                    JumpPressed = true;
                     StartCoroutine(PerformLedgeClimb());
                 }
-                else if (vertical < -0.5f || (Keyboard.current != null && Keyboard.current.sKey.wasPressedThisFrame))
+                else if (moveAction != null &&
+                         moveAction.ReadValue<Vector2>().y < -0.5f)
                 {
                     ReleaseLedge();
                 }
+
                 return;
             }
         }
@@ -550,6 +552,8 @@ public class SceneTestMovement : MonoBehaviour
 
     private void GrabLedge(Transform ledgeTransform)
     {
+        CancelPendingJump();
+
         isFastFalling = false;
         isDashing = false;
         isAttackLocked = false;
@@ -584,16 +588,48 @@ public class SceneTestMovement : MonoBehaviour
 
     private void ReleaseLedge()
     {
+        CancelPendingJump();
+
         isLedgeGrabbed = false;
         wasLedgeGrabbed = false;
         rb.simulated = true;
         rb.gravityScale = 1f;
 
-        Collider2D col = GetComponent<Collider2D>();
-        if (col != null) col.isTrigger = false;
+        Collider2D playerCollider = GetComponent<Collider2D>();
+        Collider2D ledgeCollider = currentLedge != null
+            ? currentLedge.GetComponent<Collider2D>()
+            : null;
+
+        if (playerCollider != null)
+        {
+            if (ledgeCollider != null)
+                Physics2D.IgnoreCollision(playerCollider, ledgeCollider, true);
+
+            playerCollider.isTrigger = false;
+        }
 
         ledgeCooldownTimer = ledgeCooldownDuration;
         rb.linearVelocity = new Vector2(0f, -2f);
+
+        if (playerCollider != null && ledgeCollider != null)
+            StartCoroutine(RestoreLedgeCollisionWhenClear(playerCollider, ledgeCollider));
+    }
+
+    private IEnumerator RestoreLedgeCollisionWhenClear(
+        Collider2D playerCollider,
+        Collider2D ledgeCollider)
+    {
+        while (playerCollider != null &&
+               ledgeCollider != null &&
+               playerCollider.bounds.Intersects(ledgeCollider.bounds))
+        {
+            yield return new WaitForFixedUpdate();
+        }
+
+        if (playerCollider != null && ledgeCollider != null)
+            Physics2D.IgnoreCollision(playerCollider, ledgeCollider, false);
+
+        currentLedge = null;
     }
 
     private IEnumerator PerformLedgeClimb()
@@ -635,13 +671,17 @@ public class SceneTestMovement : MonoBehaviour
 
     private void GetPlayerInput()
     {
+        if (isLedgeGrabbed)
+        {
+            horizontalInput = 0f;
+            return;
+        }
+
         if (moveAction != null)
         {
-            // Read the 2D Vector (X = Left/Right, Y = Up/Down) from Move action
             Vector2 moveVector = moveAction.ReadValue<Vector2>();
             horizontalInput = moveVector.x;
 
-            // Track facing direction
             if (horizontalInput < -0.1f)
             {
                 isFacingRight = false;
@@ -821,6 +861,7 @@ public class SceneTestMovement : MonoBehaviour
     }
 
     public bool IsGrounded => isGrounded;
+    public bool IsLedgeGrabbed => isLedgeGrabbed;
 
     /// <summary>One-line snapshot of every flag that can stop the player from acting (for debugging).</summary>
     public string DebugStateReport()
@@ -831,5 +872,19 @@ public class SceneTestMovement : MonoBehaviour
                $"climbingLedge={isClimbingLedge}, crouching={isCrouching}, " +
                $"rbSimulated={(rb != null ? rb.simulated.ToString() : "null")}, " +
                $"velocity={(rb != null ? rb.linearVelocity.ToString() : "null")}";
+    }
+
+    private void CancelPendingJump()
+    {
+        jumpRiseTimer = 0f;
+        isAirJump = false;
+        releasedJumpEarly = false;
+        isGroundedJump = false;
+        isPreparingToJump = false;
+        jumpPreparationTimer = 0f;
+        waitingForAirborne = false;
+        waitingForAirborneTimer = 0f;
+        pendingJumpDirection = 0f;
+        JumpPressed = false;
     }
 }

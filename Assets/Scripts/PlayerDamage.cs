@@ -212,18 +212,30 @@ public class PlayerDamage : MonoBehaviour
                 airAttackRoutine = StartCoroutine(AirAttackRoutine(
                     backAirDamage, backAirRange, backAirOffset, backAirHitDelay, backAirUpwardBias, -1f));
                 break;
+
+            case PlayerAttackAnimation.AttackType.FAirL:
+                airAttackRoutine = StartCoroutine(AirAttackRoutine(
+                    forwardAirDamage, forwardAirRange, forwardAirOffset,
+                    forwardAirHitDelay, forwardAirUpwardBias, -1f));
+                break;
+
+            case PlayerAttackAnimation.AttackType.FAirR:
+                airAttackRoutine = StartCoroutine(AirAttackRoutine(
+                    forwardAirDamage, forwardAirRange, forwardAirOffset,
+                    forwardAirHitDelay, forwardAirUpwardBias, 1f));
+                break;
         }
     }
 
     private void Awake()
     {
-        animator = GetComponent<Animator>();
+        animator = GetComponentInChildren<Animator>();
 
         rb = GetComponent<Rigidbody2D>();
         movementScript = GetComponent<SceneTestMovement>();
         respawnPoint = transform.position; // Save initial position as default respawn
 
-        spriteRenderer = GetComponent<SpriteRenderer>();
+        spriteRenderer = GetComponentInChildren<SpriteRenderer>();
 
 
         if (playerControlsAsset != null)
