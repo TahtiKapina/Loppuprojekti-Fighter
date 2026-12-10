@@ -190,22 +190,17 @@ public class PlayerDamage : MonoBehaviour
 
             case PlayerAttackAnimation.AttackType.DAir:
                 airAttackRoutine = StartCoroutine(AirAttackRoutine(
-                    downAirDamage, downAirRange, downAirOffset, downAirHitDelay, downAirUpwardBias, -1f));
+                    downAirDamage, downAirRange, downAirOffset, downAirHitDelay, 0f, -1f, true));
                 break;
 
             case PlayerAttackAnimation.AttackType.DAirR:
                 airAttackRoutine = StartCoroutine(AirAttackRoutine(
-                    downAirDamage, downAirRange, downAirOffset, downAirHitDelay, downAirUpwardBias, 1f));
+                    downAirDamage, downAirRange, downAirOffset, downAirHitDelay, 0f, 1f, true));
                 break;
 
-            case PlayerAttackAnimation.AttackType.FAirL:
+            case PlayerAttackAnimation.AttackType.DAirNeutral:
                 airAttackRoutine = StartCoroutine(AirAttackRoutine(
-                    forwardAirDamage, forwardAirRange, forwardAirOffset, forwardAirHitDelay, forwardAirUpwardBias, -1f));
-                break;
-
-            case PlayerAttackAnimation.AttackType.FAirR:
-                airAttackRoutine = StartCoroutine(AirAttackRoutine(
-                    forwardAirDamage, forwardAirRange, forwardAirOffset, forwardAirHitDelay, forwardAirUpwardBias, 1f));
+                    downAirDamage, downAirRange, downAirOffset, downAirHitDelay, 0f, 0f, true));
                 break;
 
             case PlayerAttackAnimation.AttackType.BAirL:
@@ -513,7 +508,14 @@ public class PlayerDamage : MonoBehaviour
     }
 
     // Damages every other player inside the circle, launching them sideways away from this player.
-    private void DealHitsAt(Vector2 position, float radius, float damage, float fallbackSide, HashSet<PlayerDamage> alreadyHit = null, float upwardBias = 0.3f)
+    private void DealHitsAt(
+        Vector2 position,
+        float radius,
+        float damage,
+        float fallbackSide,
+        HashSet<PlayerDamage> alreadyHit = null,
+        float upwardBias = 0.3f,
+        bool spikeDown = false)
     {
         Collider2D[] hitPlayers = Physics2D.OverlapCircleAll(position, radius, playerLayer);
 
@@ -527,8 +529,11 @@ public class PlayerDamage : MonoBehaviour
 
             float dx = hit.transform.position.x - transform.position.x;
             float dirX = Mathf.Abs(dx) > 0.01f ? Mathf.Sign(dx) : fallbackSide;
+            Vector2 attackDirection = spikeDown
+                ? Vector2.down
+                : new Vector2(dirX, upwardBias);
 
-            enemyDamage.TakeDamage(damage, new Vector2(dirX, upwardBias));
+            enemyDamage.TakeDamage(damage, attackDirection);
             Debug.Log($"{gameObject.name} hit {hit.gameObject.name}!");
         }
     }
@@ -657,6 +662,19 @@ public class PlayerDamage : MonoBehaviour
         Vector3 center = transform.position;
         Gizmos.DrawWireSphere(center + new Vector3(Mathf.Abs(jabOffset.x), jabOffset.y, 0f), jabRange);
         Gizmos.DrawWireSphere(center + new Vector3(-Mathf.Abs(jabOffset.x), jabOffset.y, 0f), jabRange);
+
+        // Down Air hitboxes (blue): directly below the player, in a cross shape.
+        Gizmos.color = Color.blue;
+        Vector3 downAirCenter = transform.position;
+        Gizmos.DrawWireSphere(
+            downAirCenter + new Vector3(Mathf.Abs(downAirOffset.x), downAirOffset.y, 0f),
+            downAirRange);
+        Gizmos.DrawWireSphere(
+            downAirCenter + new Vector3(-Mathf.Abs(downAirOffset.x), downAirOffset.y, 0f),
+            downAirRange);
+        Gizmos.DrawWireSphere(
+            downAirCenter + new Vector3(0f, downAirOffset.y, 0f),
+            downAirRange);
     }
 
     // Helper getters for UI display
@@ -718,7 +736,8 @@ public class PlayerDamage : MonoBehaviour
         Vector2 offset,
         float hitDelay,
         float upwardBias,
-        float side)
+        float side,
+        bool spikeDown = false)
     {
         if (hitDelay > 0f)
             yield return new WaitForSeconds(hitDelay);
@@ -726,7 +745,7 @@ public class PlayerDamage : MonoBehaviour
         Vector2 hitPos = (Vector2)transform.position
                          + new Vector2(Mathf.Abs(offset.x) * side, offset.y);
 
-        DealHitsAt(hitPos, range, damage, side, null, upwardBias);
+        DealHitsAt(hitPos, range, damage, side, null, upwardBias, spikeDown);
         airAttackRoutine = null;
     }
 }
