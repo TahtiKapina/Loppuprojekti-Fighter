@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
 public class PlayerDamage : MonoBehaviour
 {
     private Animator animator;
@@ -21,15 +22,24 @@ public class PlayerDamage : MonoBehaviour
     [SerializeField] private float lastAttackTime = 0f; // Time of the last attack
     [SerializeField] private LayerMask playerLayer; // Checks for players
     [SerializeField] private Transform attackPoint; // Empty GameObject
+    public float IncomingDamageMultiplier { get; set; } = 1f;
+    public float OutgoingDamageMultiplier { get; set; } = 1f;
 
     [Header("Knockback Settings")]
     [SerializeField] private float baseKnockback = 10f;
     [SerializeField] private float percentageMultiplier = 0.05f;
+    public float IncomingKnockbackMultiplier { get; set; } = 1f;
+    public float OutgoingKnockbackMultiplier { get; set; } = 1f;
+
     [Header("Immunity Settings")]
     [SerializeField] private float hitstopDuration = 0.07f;
     [SerializeField] private float hitstunDuration = 0.2f;
     [SerializeField] private float immunityDuration = 3f;
     [SerializeField] private float flashInterval = 0.15f;
+
+    [Header("KO Effect")]
+    [SerializeField] private ParticleSystem koParticlesPrefab;
+    [SerializeField] private Transform stageCenter;
 
     private bool isImmune = false;
     private SpriteRenderer spriteRenderer;
@@ -545,7 +555,7 @@ public class PlayerDamage : MonoBehaviour
                 ? Vector2.down
                 : new Vector2(dirX, upwardBias);
 
-            enemyDamage.TakeDamage(damage, attackDirection);
+            enemyDamage.TakeDamage(damage * OutgoingDamageMultiplier, attackDirection, OutgoingKnockbackMultiplier);
             Debug.Log($"{gameObject.name} hit {hit.gameObject.name}!");
         }
     }
@@ -575,13 +585,13 @@ public class PlayerDamage : MonoBehaviour
                 attackDirection.y += 0.2f;
 
                 // Deal damage and trigger knockback
-                enemyDamage.TakeDamage(attackDamage, attackDirection);
+                enemyDamage.TakeDamage(attackDamage * OutgoingDamageMultiplier, attackDirection, OutgoingKnockbackMultiplier);
                 Debug.Log($"{gameObject.name} hit {hit.gameObject.name}!");
             }
         }
     }
 
-    public void TakeDamage(float damageAmount, Vector2 attackDirection)
+    public void TakeDamage(float damageAmount, Vector2 attackDirection, float knockbackMultiplier = 1f)
     {
         Debug.Log("attack recieved. immune:" + isImmune);
         if (isImmune)
@@ -594,9 +604,10 @@ public class PlayerDamage : MonoBehaviour
 
         CancelAttackRoutines();
         // Add damage %
-        currentPercentage += damageAmount;
+        float finalDamage = damageAmount * IncomingDamageMultiplier;
+        currentPercentage += finalDamage;
 
-        float calculatedForce = baseKnockback + (currentPercentage * percentageMultiplier);
+        float calculatedForce = (baseKnockback + (currentPercentage * percentageMultiplier)) * IncomingKnockbackMultiplier * knockbackMultiplier;
 
         rb.linearVelocity = Vector2.zero;
 
@@ -625,8 +636,11 @@ public class PlayerDamage : MonoBehaviour
 
     public void LoseStock()
     {
+        Vector3 koPosition = transform.position;
         stocks--;
         Debug.Log($"Stock lost! Stocks remaining: {stocks}");
+
+        SpawnKOParticles(koPosition);
 
         if (stocks > 0)
         {
@@ -649,6 +663,26 @@ public class PlayerDamage : MonoBehaviour
         Debug.Log("Respawn called - starting immunity frames");
 
         StartCoroutine(ImmunityFrames());
+    }
+
+    private void SpawnKOParticles(Vector3 koPosition)
+    {
+        if (koParticlesPrefab == null) return;
+
+        Vector3 targetCenter = stageCenter != null ? stageCenter.position : Vector3.zero;
+        Vector3 inwardDir = (targetCenter - koPosition).normalized;
+        if (inwardDir.sqrMagnitude < 0.001f)
+            inwardDir = Vector3.up;
+
+        Quaternion rotation = Quaternion.LookRotation(inwardDir, Vector3.back);
+
+        ParticleSystem instance = Instantiate(koParticlesPrefab, koPosition, rotation);
+        var main = instance.main;
+        main.loop = false;
+        instance.Play();
+
+        float lifetime = main.duration + main.startLifetime.constantMax;
+        Destroy(instance.gameObject, lifetime + 0.1f);
     }
 
     private void OnDrawGizmosSelected()

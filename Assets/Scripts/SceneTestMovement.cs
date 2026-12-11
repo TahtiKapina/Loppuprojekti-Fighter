@@ -17,7 +17,15 @@ public class SceneTestMovement : MonoBehaviour
     public float MoveSpeed
     {
         get => moveSpeed;
-        set => moveSpeed = Mathf.Max(0f, value);
+        set
+        {
+            moveSpeed = Mathf.Max(0f, value);
+
+            if (baseMoveSpeed > 0.0001f && baseDashSpeed > 0f)
+            {
+                dashSpeed = baseDashSpeed * (moveSpeed / baseMoveSpeed);
+            }
+        }
     }
 
     public bool JumpPressed { get; set; } = false;
@@ -58,7 +66,8 @@ public class SceneTestMovement : MonoBehaviour
     [SerializeField] private float fallAcceleration = 70f;
 
     [Header("Grounded Dash Settings")]
-    [SerializeField] private float dashSpeed = 16f;
+    [SerializeField] private float dashSpeed = 7.5f;
+    [SerializeField] private float baseDashSpeed;
     [SerializeField] private float dashDoubleTapWindow = 0.22f;
     [SerializeField] private float dashDirectionThreshold = 0.6f;
 
@@ -148,6 +157,7 @@ public class SceneTestMovement : MonoBehaviour
         rb = GetComponent<Rigidbody2D>();
 
         baseMoveSpeed = moveSpeed;
+        baseDashSpeed = dashSpeed;
 
         if (playerControlsAsset != null)
         {

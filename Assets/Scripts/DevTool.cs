@@ -19,7 +19,7 @@ public class DevTool : MonoBehaviour
 
     public void DamageallPlayers()
     {
-        if (Input.GetKeyDown(KeyCode.Y))
+        if (Input.GetKeyDown(KeyCode.Alpha0))
         {
             PlayerDamage[] allPlayers = FindObjectsByType<PlayerDamage>(FindObjectsSortMode.None);
 
