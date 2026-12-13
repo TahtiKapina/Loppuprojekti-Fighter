@@ -32,6 +32,8 @@ public class RollSpinnerUI : MonoBehaviour
         new SpinnerEntry { outcome = CharacterSpecials.RollOutcome.Armored, label = "ARMORED!", color = new Color(0.75f, 0.85f, 1f), weight = 0.15f }
     };
 
+    private bool startingSpin;
+
     private Coroutine spinRoutine;
     public bool IsSpinning => spinRoutine != null;
 
@@ -40,7 +42,8 @@ public class RollSpinnerUI : MonoBehaviour
         if (spinnerText == null)
             spinnerText = GetComponent<TextMeshProUGUI>();
 
-        gameObject.SetActive(false);
+        if (!startingSpin)
+            gameObject.SetActive(false);
     }
 
     private void OnDisable()
@@ -60,7 +63,10 @@ public class RollSpinnerUI : MonoBehaviour
         if (spinRoutine != null)
             StopCoroutine(spinRoutine);
 
+        startingSpin = true;               
         gameObject.SetActive(true);
+        startingSpin = false;
+
         spinRoutine = StartCoroutine(SpinRoutine(targetSpecials));
     }
 
