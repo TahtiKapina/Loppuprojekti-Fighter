@@ -1,13 +1,14 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 public class MenuSelectionIndicator : MonoBehaviour
 {
     [Header("Indicator Setup")]
     [SerializeField] private RawImage indicatorImage;
-    [SerializeField] private Vector2 offset = new Vector2(-120f, 0f); // Left of button by default
-    [SerializeField] private float moveSpeed = 20f; // 0 = instant snap
+    [SerializeField] private Vector2 offset = new Vector2(-120f, 0f);
+    [SerializeField] private float moveSpeed = 20f;
     [SerializeField] private bool hideWhenNothingSelected = true;
 
     private RectTransform indicatorRect;
@@ -33,14 +34,24 @@ public class MenuSelectionIndicator : MonoBehaviour
 
         GameObject current = EventSystem.current.currentSelectedGameObject;
 
-        bool isValidSelection = current != null && current.activeInHierarchy && (parentCanvas == null || current.transform.IsChildOf(parentCanvas.transform)) && current.GetComponent<Selectable>() != null;
+        if (!IsValidSelection(current) && HasNavigationInput())
+        {
+            GameObject target = IsValidSelection(lastSelected)
+                ? lastSelected
+                : FindFirstSelectable();
 
-        if (!isValidSelection)
+            if (target != null)
+            {
+                EventSystem.current.SetSelectedGameObject(target);
+                current = target;
+            }
+        }
+
+        if (!IsValidSelection(current))
         {
             if (hideWhenNothingSelected && indicatorImage.gameObject.activeSelf)
                 indicatorImage.gameObject.SetActive(false);
 
-            lastSelected = null;
             return;
         }
 
@@ -50,9 +61,6 @@ public class MenuSelectionIndicator : MonoBehaviour
         RectTransform targetRect = current.GetComponent<RectTransform>();
         if (targetRect == null)
             return;
-
-        if (!indicatorImage.gameObject.activeSelf)
-            indicatorImage.gameObject.SetActive(true);
 
         Vector3 worldCenter = targetRect.TransformPoint(targetRect.rect.center);
         Vector3 desiredWorldPos = worldCenter + (Vector3)offset;
@@ -70,11 +78,70 @@ public class MenuSelectionIndicator : MonoBehaviour
         lastSelected = current;
     }
 
+    private bool IsValidSelection(GameObject candidate)
+    {
+        if (candidate == null || !candidate.activeInHierarchy)
+            return false;
+
+        if (parentCanvas != null && !candidate.transform.IsChildOf(parentCanvas.transform))
+            return false;
+
+        Selectable selectable = candidate.GetComponent<Selectable>();
+        return selectable != null && selectable.IsInteractable();
+    }
+
+    private GameObject FindFirstSelectable()
+    {
+        if (parentCanvas == null)
+            return null;
+
+        Selectable[] selectables = parentCanvas.GetComponentsInChildren<Selectable>();
+        foreach (Selectable selectable in selectables)
+        {
+            if (selectable != null && IsValidSelection(selectable.gameObject))
+                return selectable.gameObject;
+        }
+
+        return null;
+    }
+
+    private bool HasNavigationInput()
+    {
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard != null &&
+            (keyboard.wKey.wasPressedThisFrame ||
+             keyboard.aKey.wasPressedThisFrame ||
+             keyboard.sKey.wasPressedThisFrame ||
+             keyboard.dKey.wasPressedThisFrame ||
+             keyboard.upArrowKey.wasPressedThisFrame ||
+             keyboard.downArrowKey.wasPressedThisFrame ||
+             keyboard.leftArrowKey.wasPressedThisFrame ||
+             keyboard.rightArrowKey.wasPressedThisFrame))
+        {
+            return true;
+        }
+
+        foreach (Gamepad gamepad in Gamepad.all)
+        {
+            if (gamepad.dpad.up.wasPressedThisFrame ||
+                gamepad.dpad.down.wasPressedThisFrame ||
+                gamepad.dpad.left.wasPressedThisFrame ||
+                gamepad.dpad.right.wasPressedThisFrame ||
+                gamepad.leftStick.ReadValue().sqrMagnitude >= 0.25f)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static class UISelectionHelper
     {
         public static void SelectFirstButton(GameObject targetButton)
         {
-            if (EventSystem.current == null || targetButton == null) return;
+            if (EventSystem.current == null || targetButton == null)
+                return;
 
             EventSystem.current.SetSelectedGameObject(null);
             EventSystem.current.SetSelectedGameObject(targetButton);
